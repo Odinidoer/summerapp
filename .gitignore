@@ -1,0 +1,19 @@
+# 环境变量
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Node
+node_modules/
+dist/
+
+# 前端构建产物 / 上传文件
+backend/uploads/
+
+# 编辑器
+.idea/
+.vscode/
+.DS_Store

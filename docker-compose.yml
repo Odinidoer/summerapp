@@ -1,0 +1,89 @@
+services:
+  db:
+    image: postgres:16-alpine
+    # 不映射宿主机端口，仅 Docker 内网可达
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-blog}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-blogpass}
+      POSTGRES_DB: ${POSTGRES_DB:-blog}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-blog} -d ${POSTGRES_DB:-blog}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    # 开发模式：uvicorn --reload 监听源码变化自动重载
+    command:
+      [
+        "uvicorn",
+        "app.main:app",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8000",
+        "--reload",
+        "--reload-dir",
+        "/app/app",
+      ]
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-blog}:${POSTGRES_PASSWORD:-blogpass}@db:5432/${POSTGRES_DB:-blog}
+      JWT_SECRET: ${JWT_SECRET:-please-change-this-secret}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-10080}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin123456}
+      MAX_UPLOAD_MB: ${MAX_UPLOAD_MB:-5}
+    volumes:
+      # 源码挂载，配合 --reload 实现后端热重载
+      - ./backend/app:/app/app
+      - uploads:/app/uploads
+    ports:
+      # 仅绑定宿主机回环地址，不暴露到局域网/公网；外部访问统一走前端 80/8080 代理
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  frontend:
+    build:
+      context: ./frontend
+      target: dev
+    environment:
+      # vite 代理目标指向后端容器
+      VITE_PROXY_TARGET: http://backend:8000
+      # HMR websocket 使用宿主机访问端口
+      VITE_HMR_CLIENT_PORT: ${WEB_PORT:-8080}
+      # 文件监听异常时（如 WSL / 远程挂载）可设为 1 启用轮询
+      VITE_USE_POLLING: ${VITE_USE_POLLING:-0}
+    volumes:
+      # 源码挂载，vite 监听变化实现前端热更新
+      - ./frontend:/app
+      # 保留容器内 node_modules，避免被宿主机空目录覆盖
+      - /app/node_modules
+    ports:
+      - "${WEB_PORT:-8080}:5173"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  uploads:
