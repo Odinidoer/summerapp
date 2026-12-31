@@ -1,0 +1,2467 @@
+/* ===== index.css ===== */
+.zupu-app, .zupu-app * {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+
+
+/* ===== App.css ===== */
+.zupu-app .app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  width: 100vw;
+  overflow: hidden;
+}
+.zupu-app .toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #fff;
+  border-bottom: 1px solid #e8ecf0;
+  flex-shrink: 0;
+}
+.zupu-app .toolbar-row .toolbar {
+  flex: 1;
+  border-bottom: none;
+}
+.zupu-app .toolbar-extras-wrapper {
+  position: relative;
+  flex-shrink: 0;
+}
+.zupu-app .toolbar-extras {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 24px;
+}
+.zupu-app .help-btn {
+  padding: 8px 16px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  color: #555;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.zupu-app .help-btn:hover {
+  background: #f0f0f0;
+}
+.zupu-app .toolbar-extras a.suggest-btn {
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+.zupu-app .mobile-more-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 14px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+.zupu-app .mobile-extra {
+  display: none;
+}
+.zupu-app .mobile-more-btn:hover {
+  background: #f0f0f0;
+}
+.zupu-app .more-menu-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 199;
+}
+.zupu-app .more-menu {
+  display: none;
+  position: absolute;
+  top: auto;
+  bottom: calc(100% + 8px);
+  right: 0;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 -4px 30px rgba(0, 0, 0, 0.18);
+  padding: 6px;
+  min-width: 160px;
+  z-index: 200;
+  transform-origin: bottom right;
+  opacity: 0;
+  transform: scale(0.95);
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.zupu-app .more-menu.open {
+  display: block;
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+.zupu-app .more-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 18px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  font-size: 14px;
+  color: #333;
+  cursor: pointer;
+  transition: background 0.15s;
+  text-align: left;
+  white-space: nowrap;
+  min-height: 44px;
+}
+.zupu-app .more-menu-item:hover {
+  background: #f0f4ff;
+}
+.zupu-app .more-menu-item:active {
+  background: #e0ecff;
+}
+.zupu-app .more-menu a.more-menu-item {
+  text-decoration: none;
+  color: #333;
+}
+.zupu-app .more-menu-icon {
+  font-size: 16px;
+  flex-shrink: 0;
+  width: 20px;
+  text-align: center;
+}
+.zupu-app .app-body {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+}
+@media (max-width: 640px) {.zupu-app .toolbar-row {
+    border-bottom: none;
+  }
+.zupu-app .toolbar-extras-wrapper {
+    display: none;
+  }
+.zupu-app .mobile-extra {
+    display: contents;
+  }
+.zupu-app .mobile-more-btn {
+    display: flex;
+  }
+.zupu-app .app-body {
+    padding-bottom: calc(54px + env(safe-area-inset-bottom, 0px));
+  }
+
+}
+
+
+
+/* ===== AddPersonDialog.css ===== */
+.zupu-app .dialog-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+.zupu-app .dialog {
+  background: #fff;
+  border-radius: 12px;
+  padding: 28px 32px;
+  min-width: 380px;
+  max-width: 440px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+}
+@media (max-width: 640px) {.zupu-app .dialog {
+    min-width: auto;
+    width: calc(100vw - 32px);
+    max-width: 440px;
+    padding: 20px;
+    border-radius: 12px;
+  }
+.zupu-app .dialog h3 {
+    font-size: 16px;
+  }
+.zupu-app .relation-buttons {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+.zupu-app .relation-btn {
+    padding: 10px 4px;
+    font-size: 13px;
+  }
+.zupu-app .dialog-actions {
+    flex-direction: column-reverse;
+  }
+.zupu-app .dialog-actions .btn-cancel, .zupu-app .dialog-actions .btn-confirm {
+    width: 100%;
+    padding: 12px;
+  }
+
+}
+.zupu-app .dialog h3 {
+  margin: 0 0 20px 0;
+  font-size: 18px;
+  color: #1a1a2e;
+}
+.zupu-app .form-group {
+  margin-bottom: 16px;
+}
+.zupu-app .form-group label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: #555;
+  font-weight: 500;
+}
+.zupu-app .form-group input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+  box-sizing: border-box;
+}
+.zupu-app .form-group input:focus {
+  border-color: #4a90d9;
+  box-shadow: 0 0 0 3px rgba(74, 144, 217, 0.1);
+}
+.zupu-app .relation-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.zupu-app .relation-btn {
+  padding: 8px 4px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #f8f9fa;
+  cursor: pointer;
+  font-size: 13px;
+  transition: all 0.2s;
+  color: #333;
+}
+.zupu-app .relation-btn:hover {
+  background: #e8ecf0;
+}
+.zupu-app .relation-btn.active {
+  background: #4a90d9;
+  color: white;
+  border-color: #4a90d9;
+}
+.zupu-app .add-family-intro-btn {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px dashed #f0a020;
+  border-radius: 8px;
+  background: #fffbeb;
+  cursor: pointer;
+  font-size: 13px;
+  color: #b47800;
+  transition: all 0.2s;
+}
+.zupu-app .add-family-intro-btn:hover {
+  background: #fef0d0;
+  border-color: #d8901a;
+}
+.zupu-app .dialog-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 24px;
+  justify-content: flex-end;
+}
+.zupu-app .btn-cancel {
+  padding: 10px 20px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 14px;
+  color: #666;
+}
+.zupu-app .btn-cancel:hover {
+  background: #f0f0f0;
+}
+.zupu-app .btn-confirm {
+  padding: 10px 24px;
+  border: none;
+  border-radius: 8px;
+  background: #4a90d9;
+  color: white;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+}
+.zupu-app .btn-confirm:hover:not(:disabled) {
+  background: #3a7bc8;
+}
+.zupu-app .btn-confirm:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+
+
+/* ===== CropModal.css ===== */
+.zupu-app .crop-modal {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  width: 90vw;
+  max-width: 500px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+}
+.zupu-app .crop-modal h3 {
+  margin: 0 0 16px 0;
+  text-align: center;
+}
+.zupu-app .crop-container {
+  position: relative;
+  width: 100%;
+  background: #1a1a1a;
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.zupu-app .crop-container img {
+  display: block;
+  max-width: 100%;
+}
+.zupu-app .crop-modal .dialog-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+}
+
+
+
+/* ===== DataManager.css ===== */
+.zupu-app .data-manager {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.zupu-app .data-mgr-btn {
+  padding: 8px 16px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  color: #555;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.zupu-app .data-mgr-btn:hover {
+  background: #f0f0f0;
+}
+@media (max-width: 640px) {.zupu-app .data-mgr-btn {
+    padding: 8px 14px;
+    font-size: 14px;
+  }
+
+}
+
+
+
+/* ===== FamilyIntroModal.css ===== */
+.zupu-app .family-intro-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+.zupu-app .family-intro-modal {
+  background: #fff;
+  border-radius: 12px;
+  padding: 28px 32px;
+  min-width: 380px;
+  max-width: 560px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  display: flex;
+  flex-direction: column;
+  max-height: 80vh;
+}
+@media (max-width: 640px) {.zupu-app .family-intro-modal {
+    min-width: auto;
+    width: calc(100vw - 32px);
+    max-width: 560px;
+    padding: 20px;
+  }
+
+}
+.zupu-app .family-intro-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.zupu-app .family-intro-header h3 {
+  margin: 0;
+  font-size: 18px;
+  color: #1a1a2e;
+}
+.zupu-app .family-intro-close {
+  background: none;
+  border: none;
+  font-size: 20px;
+  cursor: pointer;
+  color: #999;
+  padding: 4px 8px;
+}
+.zupu-app .family-intro-close:hover {
+  color: #333;
+}
+.zupu-app .family-intro-person-name {
+  font-size: 14px;
+  color: #888;
+  margin-bottom: 16px;
+}
+.zupu-app .family-intro-content {
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 14px;
+  line-height: 1.8;
+  color: #333;
+  overflow-y: auto;
+  flex: 1;
+  padding: 12px;
+  background: #f8f9fa;
+  border-radius: 8px;
+  border: 1px solid #e8e8e8;
+}
+.zupu-app .family-intro-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.8;
+  font-family: inherit;
+  resize: vertical;
+  min-height: 200px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.zupu-app .family-intro-textarea:focus {
+  border-color: #4a90d9;
+  box-shadow: 0 0 0 3px rgba(74, 144, 217, 0.1);
+}
+.zupu-app .family-intro-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+  justify-content: flex-end;
+}
+.zupu-app .family-intro-actions .btn-cancel {
+  padding: 10px 20px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 14px;
+  color: #666;
+}
+.zupu-app .family-intro-actions .btn-cancel:hover {
+  background: #f0f0f0;
+}
+.zupu-app .family-intro-actions .btn-edit {
+  padding: 10px 24px;
+  border: none;
+  border-radius: 8px;
+  background: #4a90d9;
+  color: white;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+}
+.zupu-app .family-intro-actions .btn-edit:hover {
+  background: #3a7bc8;
+}
+.zupu-app .family-intro-actions .btn-save {
+  padding: 10px 24px;
+  border: none;
+  border-radius: 8px;
+  background: #f0a020;
+  color: white;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+}
+.zupu-app .family-intro-actions .btn-save:hover {
+  background: #d8901a;
+}
+
+
+
+/* ===== FamilyTree.css ===== */
+.zupu-app .family-tree-container {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 20% 50%, rgba(74, 144, 217, 0.03) 0%, transparent 50%),
+    radial-gradient(circle at 80% 50%, rgba(217, 74, 144, 0.03) 0%, transparent 50%),
+    #fafbfc;
+}
+.zupu-app .family-tree-svg {
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.zupu-app .family-tree-svg:active {
+  cursor: grabbing;
+}
+.zupu-app .family-tree-svg.is-dragging {
+  cursor: grabbing;
+}
+.zupu-app .family-tree-svg.select-mode {
+  cursor: crosshair;
+}
+.zupu-app .connector-line {
+  stroke: #b0bec5;
+  stroke-width: 1.5;
+  fill: none;
+}
+.zupu-app .connector-couple {
+  stroke: #e91e63;
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+  fill: none;
+}
+.zupu-app .connector-cross {
+  stroke: #90a4ae;
+  stroke-width: 1.5;
+  stroke-dasharray: 6 3;
+  fill: none;
+}
+.zupu-app .zoom-controls {
+  position: absolute;
+  bottom: 20px;
+  right: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: white;
+  padding: 8px 12px;
+  border-radius: 10px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+}
+.zupu-app .zoom-controls button {
+  width: 32px;
+  height: 32px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #f8f9fa;
+  cursor: pointer;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+}
+.zupu-app .zoom-controls button:hover {
+  background: #e0e0e0;
+}
+.zupu-app .zoom-controls span {
+  font-size: 13px;
+  color: #666;
+  min-width: 40px;
+  text-align: center;
+}
+.zupu-app .generation-guide rect {
+  fill: rgba(74, 144, 217, 0.08);
+  stroke: rgba(74, 144, 217, 0.3);
+  stroke-width: 1;
+  stroke-dasharray: 6 3;
+}
+.zupu-app .generation-guide-label {
+  font-size: 12px;
+  fill: rgba(74, 144, 217, 0.6);
+  font-weight: 500;
+}
+.zupu-app .connector-path-highlight {
+  stroke: #f39c12;
+  stroke-width: 3;
+  fill: none;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 4px rgba(243, 156, 18, 0.6));
+}
+.zupu-app .rubber-band-rect {
+  fill: rgba(74, 144, 217, 0.1);
+  stroke: #4a90d9;
+  stroke-width: 1.5;
+  stroke-dasharray: 6 3;
+  rx: 4;
+  ry: 4;
+  pointer-events: none;
+}
+.zupu-app .select-action-bar {
+  position: absolute;
+  bottom: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: white;
+  padding: 10px 20px;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+  z-index: 10;
+}
+.zupu-app .select-count {
+  font-size: 14px;
+  color: #333;
+  font-weight: 500;
+  padding-right: 6px;
+  border-right: 1px solid #eee;
+}
+.zupu-app .select-action-btn {
+  padding: 8px 16px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  color: #555;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.zupu-app .select-action-btn:hover {
+  background: #f0f0f0;
+}
+.zupu-app .select-action-btn.primary {
+  background: #4a90d9;
+  color: white;
+  border-color: #4a90d9;
+}
+.zupu-app .select-action-btn.primary:hover {
+  background: #3a7bc8;
+}
+.zupu-app .select-action-btn.primary:disabled {
+  background: #90b8dc;
+  cursor: default;
+}
+.zupu-app .select-action-btn.danger {
+  color: #e74c3c;
+  border-color: #f5c6cb;
+}
+.zupu-app .select-action-btn.danger:hover {
+  background: #fef0ef;
+}
+.zupu-app .select-hint-bar {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #4a90d9;
+  color: white;
+  padding: 8px 20px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 2px 12px rgba(74, 144, 217, 0.3);
+  z-index: 10;
+  pointer-events: none;
+  animation: pulse-hint 1.5s ease-in-out infinite;
+}
+@keyframes pulse-hint {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+@media (max-width: 640px) {.zupu-app .select-action-bar {
+    left: 8px;
+    right: 8px;
+    bottom: 60px;
+    transform: none;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 12px;
+  }
+.zupu-app .select-count {
+    font-size: 13px;
+    width: 100%;
+    text-align: center;
+    border-right: none;
+    padding-right: 0;
+    padding-bottom: 4px;
+    border-bottom: 1px solid #eee;
+  }
+.zupu-app .select-action-btn {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 6px;
+    font-size: 12px;
+    text-align: center;
+  }
+.zupu-app .select-hint-bar {
+    left: 12px;
+    right: 12px;
+    transform: none;
+    font-size: 12px;
+    text-align: center;
+  }
+
+}
+@media (pointer: coarse) {.zupu-app .zoom-controls {
+    bottom: 16px;
+    right: 16px;
+    gap: 6px;
+    padding: 6px 10px;
+  }
+.zupu-app .zoom-controls button {
+    width: 44px;
+    height: 44px;
+    font-size: 20px;
+  }
+
+}
+
+
+
+/* ===== GalleryModal.css ===== */
+.zupu-app .gallery-modal {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  width: 90vw;
+  max-width: 640px;
+  max-height: 85vh;
+  overflow-y: auto;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+}
+.zupu-app .gallery-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.zupu-app .gallery-header h3 {
+  margin: 0;
+  font-size: 18px;
+  color: #1a1a2e;
+}
+.zupu-app .gallery-header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.zupu-app .gallery-edit-btn {
+  background: #f0f0f0;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.2s;
+}
+.zupu-app .gallery-edit-btn:hover {
+  background: #e0e0e0;
+}
+.zupu-app .gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.zupu-app .gallery-empty {
+  grid-column: 1 / -1;
+  text-align: center;
+  color: #999;
+  padding: 40px 0;
+}
+.zupu-app .gallery-thumb {
+  position: relative;
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  border: 1px solid #e8ecf0;
+  transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+}
+.zupu-app .gallery-thumb:not(.editable):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  border-color: #4a90d9;
+}
+.zupu-app .gallery-thumb.editable {
+  cursor: grab;
+  border-color: #e74c3c;
+  border-style: dashed;
+}
+.zupu-app .gallery-thumb.editable:active {
+  cursor: grabbing;
+}
+.zupu-app .gallery-thumb-image {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #f8f9fa;
+}
+.zupu-app .gallery-thumb-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s;
+}
+.zupu-app .gallery-thumb:not(.editable):hover .gallery-thumb-image img {
+  transform: scale(1.05);
+}
+.zupu-app .thumb-delete {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  background: rgba(231, 76, 60, 0.9);
+  color: white;
+  border: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+}
+.zupu-app .thumb-delete:hover {
+  background: #e74c3c;
+}
+.zupu-app .gallery-upload-tile {
+  aspect-ratio: 4 / 3;
+  border: 2px dashed #ccc;
+  border-radius: 8px;
+  background: #fafafa;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #bbb;
+  transition: border-color 0.2s, color 0.2s, background 0.2s;
+}
+.zupu-app .gallery-upload-tile:hover {
+  border-color: #4a90d9;
+  color: #4a90d9;
+  background: #f0f5ff;
+}
+.zupu-app .gallery-upload-tile--empty {
+  grid-column: 1 / -1;
+  aspect-ratio: auto;
+  flex-direction: column;
+  gap: 10px;
+  padding: 48px 20px;
+  font-size: 14px;
+}
+.zupu-app .gallery-edit-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.zupu-app .gallery-count {
+  color: #666;
+  font-size: 13px;
+}
+.zupu-app .gallery-upload-btn {
+  background: #4a90d9;
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.zupu-app .gallery-upload-btn:disabled {
+  background: #ccc;
+  cursor: not-allowed;
+}
+.zupu-app .gallery-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(0, 0, 0, 0);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.3s ease;
+  padding: 24px;
+}
+.zupu-app .gallery-overlay.visible {
+  background: rgba(0, 0, 0, 0.75);
+}
+.zupu-app .gallery-viewer-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 10;
+  background: rgba(0, 0, 0, 0.4);
+  border: none;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #fff;
+  transition: background 0.2s;
+}
+.zupu-app .gallery-viewer-close:hover {
+  background: rgba(0, 0, 0, 0.65);
+}
+.zupu-app .gallery-viewer-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 10;
+  background: rgba(0, 0, 0, 0.35);
+  border: none;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #fff;
+  transition: background 0.2s;
+}
+.zupu-app .gallery-viewer-nav:hover {
+  background: rgba(0, 0, 0, 0.65);
+}
+.zupu-app .gallery-viewer-nav.prev {
+  left: 16px;
+}
+.zupu-app .gallery-viewer-nav.next {
+  right: 16px;
+}
+.zupu-app .gallery-viewer-content {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: calc(100vw - 120px);
+  max-height: 90vh;
+  opacity: 0;
+  transform: scale(0.95);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+.zupu-app .gallery-overlay.visible .gallery-viewer-content {
+  opacity: 1;
+  transform: scale(1);
+}
+.zupu-app .gallery-viewer-img {
+  max-width: 100%;
+  max-height: 80vh;
+  object-fit: contain;
+  border-radius: 8px;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.zupu-app .gallery-viewer-avatar-btn {
+  margin-top: 16px;
+  background: rgba(74, 144, 217, 0.9);
+  color: white;
+  border: none;
+  padding: 8px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.2s;
+}
+.zupu-app .gallery-viewer-avatar-btn:hover {
+  background: #4a90d9;
+}
+@media (max-width: 640px) {.zupu-app .gallery-modal {
+    width: 100vw;
+    max-width: none;
+    max-height: 80vh;
+    border-radius: 16px 16px 0 0;
+  }
+.zupu-app .gallery-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+.zupu-app .gallery-overlay {
+    padding: 0;
+  }
+.zupu-app .gallery-viewer-nav.prev {
+    left: 8px;
+  }
+.zupu-app .gallery-viewer-nav.next {
+    right: 8px;
+  }
+.zupu-app .gallery-viewer-content {
+    max-width: calc(100vw - 80px);
+  }
+
+}
+
+
+
+/* ===== HelpGuide.css ===== */
+.zupu-app .help-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.zupu-app .help-modal {
+  background: #fff;
+  border-radius: 12px;
+  max-width: 520px;
+  width: 90vw;
+  max-height: 80vh;
+  overflow-y: auto;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+  padding: 0;
+}
+.zupu-app .help-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  border-bottom: 1px solid #e8ecf0;
+  position: sticky;
+  top: 0;
+  background: #fff;
+  border-radius: 12px 12px 0 0;
+}
+.zupu-app .help-header h2 {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0;
+  color: #1a1a2e;
+}
+.zupu-app .help-close-btn {
+  background: none;
+  border: none;
+  font-size: 20px;
+  cursor: pointer;
+  color: #999;
+  padding: 4px 8px;
+  border-radius: 4px;
+  line-height: 1;
+}
+.zupu-app .help-close-btn:hover {
+  background: #f0f0f0;
+  color: #333;
+}
+.zupu-app .help-body {
+  padding: 16px 24px 24px;
+}
+.zupu-app .help-section {
+  margin-bottom: 16px;
+}
+.zupu-app .help-section:last-child {
+  margin-bottom: 0;
+}
+.zupu-app .help-section h3 {
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 4px;
+}
+.zupu-app .help-section p {
+  font-size: 13px;
+  color: #666;
+  line-height: 1.6;
+  margin: 0;
+}
+
+
+
+/* ===== PersonCard.css ===== */
+.zupu-app .person-card {
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.zupu-app .person-card .card-bg {
+  fill: #ffffff;
+  stroke: #c8d6e5;
+  stroke-width: 2;
+  transition: all 0.2s;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.08));
+}
+.zupu-app .person-card:hover .card-bg {
+  stroke: #4a90d9;
+  filter: drop-shadow(0 4px 12px rgba(74, 144, 217, 0.2));
+}
+.zupu-app .person-card.selected .card-bg {
+  stroke: #4a90d9;
+  stroke-width: 2.5;
+  filter: drop-shadow(0 4px 12px rgba(74, 144, 217, 0.3));
+}
+.zupu-app .person-card.male .card-bg {
+  fill: #e8f4fd;
+  stroke: #7eb8da;
+}
+.zupu-app .person-card.female .card-bg {
+  fill: #fde8f0;
+  stroke: #da7ea8;
+}
+.zupu-app .person-card.deceased .card-bg {
+  fill: #e0e0e0;
+}
+.zupu-app .person-card.deceased .card-name {
+  fill: #666;
+}
+.zupu-app .person-card.male.selected .card-bg {
+  stroke: #2980b9;
+  stroke-width: 2.5;
+}
+.zupu-app .person-card.female.selected .card-bg {
+  stroke: #c0392b;
+  stroke-width: 2.5;
+}
+.zupu-app .card-name {
+  font-size: 14px;
+  font-weight: 600;
+  fill: #1a1a2e;
+  pointer-events: none;
+}
+.zupu-app .card-name-en {
+  font-size: 10px;
+  font-weight: 600;
+  fill: #1a1a2e;
+  pointer-events: none;
+}
+.zupu-app .card-title {
+  font-size: 10px;
+  fill: #888;
+  pointer-events: none;
+}
+.zupu-app .card-info {
+  font-size: 12px;
+  fill: #666;
+  pointer-events: none;
+}
+.zupu-app .card-year {
+  font-size: 10px;
+  fill: #999;
+  pointer-events: none;
+}
+.zupu-app .card-add-btn circle {
+  fill: #f0f0f0;
+  stroke: #ccc;
+  stroke-width: 1;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.zupu-app .card-add-btn:hover circle {
+  fill: #4a90d9;
+  stroke: #4a90d9;
+}
+.zupu-app .card-add-btn text {
+  fill: #888;
+  pointer-events: none;
+  transition: fill 0.2s;
+}
+.zupu-app .card-add-btn:hover text {
+  fill: white;
+}
+.zupu-app .card-collapse-btn circle {
+  fill: #f8f9fa;
+  stroke: #ddd;
+  stroke-width: 1;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.zupu-app .card-collapse-btn:hover circle {
+  fill: #e0e0e0;
+}
+.zupu-app .card-collapse-btn text {
+  fill: #666;
+  pointer-events: none;
+  font-size: 10px;
+}
+@media (pointer: coarse) {.zupu-app .card-add-btn circle, .zupu-app .card-collapse-btn circle {
+    r: 12;
+  }
+
+}
+.zupu-app .person-card.drag-source .card-bg {
+  opacity: 0.3;
+  stroke-dasharray: 4 2;
+}
+.zupu-app .person-card.drag-source .card-name, .zupu-app .person-card.drag-source .card-info, .zupu-app .person-card.drag-source .card-year {
+  opacity: 0.3;
+}
+.zupu-app .person-card.drag-ghost .card-bg {
+  opacity: 0.85;
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.25));
+}
+.zupu-app .person-card.drag-ghost {
+  pointer-events: none;
+}
+.zupu-app .person-card.batch-selected .card-bg {
+  stroke: #4a90d9;
+  stroke-width: 3;
+  filter: drop-shadow(0 0 10px rgba(74, 144, 217, 0.4));
+}
+.zupu-app .card-select-check .check-circle {
+  fill: rgba(255, 255, 255, 0.9);
+  stroke: #b0bec5;
+  stroke-width: 1.5;
+  cursor: pointer;
+}
+.zupu-app .card-select-check .check-circle.checked {
+  fill: #4a90d9;
+  stroke: #4a90d9;
+}
+.zupu-app .card-select-check .check-mark {
+  fill: none;
+  stroke: white;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.zupu-app .person-card.on-path .card-bg {
+  stroke: #f39c12;
+  stroke-width: 3;
+  filter: drop-shadow(0 0 8px rgba(243, 156, 18, 0.5));
+}
+.zupu-app .person-card.path-end .card-bg {
+  stroke: #e74c3c;
+  stroke-width: 3;
+  filter: drop-shadow(0 0 10px rgba(231, 76, 60, 0.5));
+}
+.zupu-app .person-card.relation-dim .card-bg {
+  opacity: 0.3;
+}
+.zupu-app .person-card.relation-dim .card-name, .zupu-app .person-card.relation-dim .card-info, .zupu-app .person-card.relation-dim .card-year, .zupu-app .person-card.relation-dim .card-title {
+  opacity: 0.3;
+}
+.zupu-app .card-avatar {
+  pointer-events: none;
+}
+.zupu-app .card-family-intro-btn circle {
+  fill: #f0a020;
+  stroke: white;
+  stroke-width: 1.5;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.zupu-app .card-family-intro-btn:hover circle {
+  fill: #d8901a;
+}
+.zupu-app .card-family-intro-btn text {
+  pointer-events: none;
+  font-weight: 600;
+}
+@media (pointer: coarse) {.zupu-app .card-family-intro-btn circle {
+    r: 12;
+  }
+
+}
+
+
+
+/* ===== PrivacyBanner.css ===== */
+.zupu-app .privacy-banner {
+  width: 100%;
+  z-index: 50;
+  background-color: #e8f4fd;
+  border-bottom: 1px solid #b8daef;
+  padding: 14px 24px;
+  font-size: 14px;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  color: #2c3e50;
+  flex-shrink: 0;
+}
+.zupu-app .privacy-dismiss-btn {
+  background: transparent;
+  border: none;
+  color: #4a90d9;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 6px 16px;
+  border-radius: 6px;
+  transition: background-color 0.2s ease;
+  white-space: nowrap;
+  font-weight: 500;
+  margin-left: 16px;
+}
+.zupu-app .privacy-dismiss-btn:hover {
+  background-color: #d5e7fa;
+}
+@media (max-width: 640px) {.zupu-app .privacy-banner {
+    padding: 12px 14px;
+    font-size: 13px;
+    line-height: 1.5;
+    flex-wrap: wrap;
+  }
+.zupu-app .privacy-banner span {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+.zupu-app .privacy-dismiss-btn {
+    font-size: 13px;
+    margin-left: 12px;
+    flex-shrink: 0;
+  }
+
+}
+
+
+
+/* ===== RelationEditor.css ===== */
+.zupu-app .relation-editor-group {
+  margin-bottom: 16px;
+}
+.zupu-app .relation-editor-group h4 {
+  margin: 0 0 8px 0;
+  font-size: 13px;
+  color: #888;
+  letter-spacing: 0.5px;
+}
+.zupu-app .relation-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px;
+  border-radius: 6px;
+  position: relative;
+  min-height: 32px;
+}
+.zupu-app .relation-row:hover {
+  background: #f6f8fa;
+}
+.zupu-app .relation-row.editing {
+  background: #f0f5ff;
+  flex-wrap: wrap;
+}
+.zupu-app .relation-row-name {
+  cursor: pointer;
+  color: #4a90d9;
+  font-size: 14px;
+  flex: 1;
+}
+.zupu-app .relation-row-name:hover {
+  text-decoration: underline;
+}
+.zupu-app .relation-row-actions {
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.zupu-app .relation-row:hover .relation-row-actions {
+  opacity: 1;
+}
+.zupu-app .relation-row-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: #999;
+  transition: all 0.15s;
+  padding: 0;
+}
+.zupu-app .relation-row-btn.edit:hover {
+  background: #e8ecf0;
+  color: #4a90d9;
+}
+.zupu-app .relation-row-btn.remove:hover {
+  background: #fde8e8;
+  color: #e74c3c;
+}
+.zupu-app .relation-row-btn.cancel:hover {
+  background: #e8ecf0;
+  color: #333;
+}
+.zupu-app .relation-search-input {
+  flex: 1;
+  padding: 6px 10px;
+  border: 1px solid #c8d6e5;
+  border-radius: 6px;
+  font-size: 13px;
+  outline: none;
+  min-width: 0;
+}
+.zupu-app .relation-search-input:focus {
+  border-color: #4a90d9;
+  box-shadow: 0 0 0 2px rgba(74, 144, 217, 0.12);
+}
+.zupu-app .search-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: #fff;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  z-index: 100;
+  max-height: 200px;
+  overflow-y: auto;
+  margin-top: 4px;
+}
+.zupu-app .search-dropdown-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.1s;
+}
+.zupu-app .search-dropdown-item:hover {
+  background: #f0f5ff;
+}
+.zupu-app .dropdown-name {
+  color: #333;
+  font-weight: 500;
+}
+.zupu-app .dropdown-info {
+  color: #999;
+  font-size: 12px;
+}
+.zupu-app .relation-add-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  color: #999;
+  transition: all 0.15s;
+}
+.zupu-app .relation-add-row:hover {
+  background: #f0f5ff;
+  color: #4a90d9;
+}
+.zupu-app .relation-add-icon {
+  width: 20px;
+  height: 20px;
+  border: 1px dashed #ccc;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1;
+}
+.zupu-app .relation-add-row:hover .relation-add-icon {
+  border-color: #4a90d9;
+  color: #4a90d9;
+}
+@media (pointer: coarse) {.zupu-app .relation-row-actions {
+    opacity: 1;
+  }
+.zupu-app .relation-row-btn {
+    width: 36px;
+    height: 36px;
+    font-size: 16px;
+  }
+.zupu-app .relation-row {
+    min-height: 44px;
+  }
+.zupu-app .relation-add-row {
+    min-height: 44px;
+    font-size: 14px;
+  }
+.zupu-app .relation-add-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 16px;
+  }
+.zupu-app .search-dropdown-item {
+    padding: 12px;
+    min-height: 44px;
+  }
+
+}
+
+
+
+/* ===== RelationshipChain.css ===== */
+.zupu-app .relation-chain {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.12);
+  padding: 12px 20px;
+  max-width: 90vw;
+  z-index: 10;
+}
+.zupu-app .relation-chain-path {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex-wrap: wrap;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.zupu-app .chain-node {
+  font-weight: 600;
+  color: #1a1a2e;
+  padding: 2px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.zupu-app .chain-node.collapsible {
+  cursor: pointer;
+  background: #f0f4f8;
+  transition: all 0.2s;
+}
+.zupu-app .chain-node.collapsible:hover {
+  background: #e0e8f0;
+  color: #4a90d9;
+}
+.zupu-app .chain-node.branch-spouse {
+  font-weight: 600;
+  color: #1a1a2e;
+  padding: 2px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+  background: #faf5f0;
+}
+.zupu-app .chain-edge {
+  color: #999;
+  padding: 0 2px;
+  font-size: 12px;
+  white-space: nowrap;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  line-height: 1.2;
+}
+.zupu-app .chain-edge-label {
+  color: #999;
+  font-size: 12px;
+}
+.zupu-app .chain-edge-arrow {
+  color: #bbb;
+  font-size: 14px;
+  line-height: 1;
+}
+.zupu-app .chain-branch-group {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  gap: 2px;
+  border: 1px dashed #d0dce8;
+  border-radius: 8px;
+  padding: 4px 2px;
+  background: #fafbfc;
+}
+.zupu-app .chain-branch-row {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.zupu-app .relation-chain-controls {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.zupu-app .chain-ctrl-btn {
+  font-size: 12px;
+  color: #4a90d9;
+  background: none;
+  border: 1px solid #d0dce8;
+  border-radius: 6px;
+  padding: 3px 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.zupu-app .chain-ctrl-btn:hover {
+  background: #f0f4f8;
+}
+@media (max-width: 640px) {.zupu-app .relation-chain {
+    bottom: 68px;
+    padding: 10px 14px;
+    max-width: calc(100vw - 16px);
+    left: 8px;
+    right: 8px;
+    transform: none;
+  }
+.zupu-app .relation-chain-path {
+    font-size: 13px;
+    gap: 2px;
+  }
+.zupu-app .chain-ctrl-btn {
+    min-height: 36px;
+    padding: 4px 12px;
+  }
+
+}
+
+
+
+/* ===== Sidebar.css ===== */
+.zupu-app .sidebar {
+  width: 280px;
+  min-width: 280px;
+  background: #fff;
+  border-left: 1px solid #e8ecf0;
+  padding: 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+.zupu-app .sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.zupu-app .sidebar-header h3 {
+  margin: 0;
+  font-size: 18px;
+  color: #1a1a2e;
+}
+.zupu-app .close-btn {
+  background: none;
+  border: none;
+  font-size: 18px;
+  cursor: pointer;
+  color: #999;
+  padding: 4px 8px;
+  border-radius: 4px;
+}
+.zupu-app .close-btn:hover {
+  background: #f0f0f0;
+  color: #333;
+}
+.zupu-app .sidebar-info {
+  margin-bottom: 20px;
+}
+.zupu-app .info-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  border-bottom: 1px solid #f0f0f0;
+  font-size: 14px;
+}
+.zupu-app .info-label {
+  color: #888;
+}
+.zupu-app .sidebar-relations {
+  flex: 1;
+}
+.zupu-app .relation-group {
+  margin-bottom: 16px;
+}
+.zupu-app .relation-group h4 {
+  margin: 0 0 8px 0;
+  font-size: 13px;
+  color: #888;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.zupu-app .relation-item {
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 14px;
+  color: #4a90d9;
+  transition: background 0.2s;
+}
+.zupu-app .relation-item:hover {
+  background: #f0f5ff;
+}
+.zupu-app .sidebar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.zupu-app .sidebar-edit .form-group {
+  margin-bottom: 12px;
+}
+.zupu-app .sidebar-edit .form-group label {
+  display: block;
+  font-size: 13px;
+  color: #888;
+  margin-bottom: 4px;
+}
+.zupu-app .sidebar-edit .form-group input, .zupu-app .sidebar-edit .form-group select {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 14px;
+  box-sizing: border-box;
+}
+.zupu-app .sidebar-edit .form-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.zupu-app .sidebar-edit .form-group-header label {
+  font-size: 13px;
+  color: #888;
+}
+.zupu-app .sidebar-edit .field-row {
+  display: flex;
+  gap: 6px;
+}
+.zupu-app .sidebar-edit .field-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 6px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 14px;
+  box-sizing: border-box;
+  text-align: center;
+}
+.zupu-app .calendar-toggle {
+  display: flex;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.zupu-app .calendar-toggle button {
+  padding: 2px 8px;
+  border: none;
+  background: white;
+  color: #888;
+  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+.zupu-app .calendar-toggle button:first-child {
+  border-right: 1px solid #ddd;
+}
+.zupu-app .calendar-toggle button.active {
+  background: #4a90d9;
+  color: white;
+}
+.zupu-app .btn-edit {
+  flex: 1;
+  padding: 8px;
+  border: 1px solid #4a90d9;
+  border-radius: 8px;
+  background: white;
+  color: #4a90d9;
+  cursor: pointer;
+  font-size: 13px;
+}
+.zupu-app .btn-edit:hover {
+  background: #f0f5ff;
+}
+.zupu-app .btn-delete {
+  flex: 1;
+  padding: 8px;
+  border: 1px solid #e74c3c;
+  border-radius: 8px;
+  background: white;
+  color: #e74c3c;
+  cursor: pointer;
+  font-size: 13px;
+}
+.zupu-app .btn-delete:hover {
+  background: #fef0ef;
+}
+.zupu-app .bio-textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 14px;
+  box-sizing: border-box;
+  resize: vertical;
+  font-family: inherit;
+  line-height: 1.5;
+}
+.zupu-app .bio-textarea:focus {
+  outline: none;
+  border-color: #4a90d9;
+}
+.zupu-app .bio-section {
+  margin-bottom: 16px;
+}
+.zupu-app .bio-label {
+  font-size: 13px;
+  color: #888;
+  margin-bottom: 6px;
+}
+.zupu-app .bio-content {
+  font-size: 14px;
+  color: #333;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  background: #f9fafb;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid #f0f0f0;
+}
+.zupu-app .sidebar-backdrop {
+  display: none;
+}
+.zupu-app .sidebar-avatar-section {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #eee;
+}
+.zupu-app .sidebar-avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #f0f0f0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.zupu-app .sidebar-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.zupu-app .sidebar-avatar-placeholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  color: #999;
+  background: #e8e8e8;
+}
+.zupu-app .btn-gallery {
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #4a90d9;
+  border-radius: 8px;
+  background: white;
+  color: #4a90d9;
+  cursor: pointer;
+  font-size: 13px;
+}
+.zupu-app .btn-gallery:hover {
+  background: #f0f5ff;
+}
+@media (max-width: 640px) {.zupu-app .sidebar-backdrop {
+    display: block;
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    z-index: 200;
+    animation: fadeIn 0.2s ease;
+  }
+.zupu-app .sidebar {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 100vw;
+    max-width: 360px;
+    min-width: auto;
+    z-index: 201;
+    box-shadow: -4px 0 20px rgba(0, 0, 0, 0.15);
+    animation: slideInRight 0.25s ease;
+  }
+.zupu-app .sidebar-header {
+    padding-bottom: 16px;
+  }
+.zupu-app .sidebar-edit .form-group input, .zupu-app .sidebar-edit .form-group select {
+    font-size: 16px;
+  }
+.zupu-app .bio-textarea {
+    font-size: 16px;
+  }
+.zupu-app .btn-edit, .zupu-app .btn-delete {
+    padding: 10px;
+    font-size: 14px;
+  }
+.zupu-app .btn-gallery {
+    padding: 10px;
+    font-size: 14px;
+  }
+.zupu-app .btn-confirm, .zupu-app .btn-cancel {
+    padding: 10px;
+    font-size: 14px;
+  }
+@keyframes slideInRight {
+    from { transform: translateX(100%); }
+    to { transform: translateX(0); }
+  }
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+}
+
+
+
+/* ===== Toolbar.css ===== */
+.zupu-app .toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 24px;
+  background: #fff;
+  border-bottom: 1px solid #e8ecf0;
+  min-height: 52px;
+  flex-shrink: 0;
+}
+.zupu-app .toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  flex-shrink: 1;
+  overflow: hidden;
+}
+.zupu-app .app-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: #1a1a2e;
+  letter-spacing: -0.5px;
+  flex-shrink: 0;
+}
+.zupu-app .person-count {
+  background: #f0f0f0;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  color: #666;
+  flex-shrink: 0;
+}
+.zupu-app .toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.zupu-app .toolbar-btn {
+  padding: 8px 16px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 13px;
+  color: #555;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.zupu-app .toolbar-btn:hover {
+  background: #f0f0f0;
+}
+.zupu-app .toolbar-btn.primary {
+  background: #4a90d9;
+  color: white;
+  border-color: #4a90d9;
+}
+.zupu-app .toolbar-btn.primary:hover {
+  background: #3a7bc8;
+}
+.zupu-app .toolbar-btn.danger {
+  color: #e74c3c;
+  border-color: #f5c6cb;
+}
+.zupu-app .toolbar-btn.danger:hover {
+  background: #fef0ef;
+}
+.zupu-app .toolbar-btn.active {
+  background: #4a90d9;
+  color: white;
+  border-color: #4a90d9;
+}
+.zupu-app .toolbar-btn.active:hover {
+  background: #3a7bc8;
+}
+.zupu-app .select-mode-hint {
+  font-size: 13px;
+  color: #4a90d9;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.zupu-app .relation-hint {
+  font-size: 13px;
+  color: #4a90d9;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.zupu-app .inline-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.zupu-app .inline-form input {
+  padding: 8px 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 13px;
+  width: 120px;
+}
+.zupu-app .inline-form select {
+  padding: 8px 10px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.zupu-app .current-tree-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #4a90d9;
+  font-weight: 500;
+}
+.zupu-app .show-all-btn {
+  padding: 2px 8px;
+  border: 1px solid #c0d0f0;
+  border-radius: 6px;
+  background: #f0f4ff;
+  color: #4a90d9;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.zupu-app .show-all-btn:hover {
+  background: #e0ecff;
+}
+@media (max-width: 640px) {.zupu-app .toolbar {
+    padding: 16px 20px;
+    gap: 0;
+    flex-wrap: nowrap;
+    min-height: auto;
+  }
+.zupu-app .toolbar-left {
+    gap: 10px;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+.zupu-app .app-title {
+    font-size: 24px;
+  }
+.zupu-app .person-count {
+    display: none;
+  }
+.zupu-app .current-tree-label {
+    display: none;
+  }
+.zupu-app .relation-hint {
+    display: none;
+  }
+.zupu-app .toolbar-right {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 50;
+    background: #fff;
+    border-top: 1px solid #e8ecf0;
+    box-shadow: 0 -2px 10px rgba(0, 0, 0, 0.06);
+    padding: 8px 12px;
+    padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    align-items: center;
+  }
+.zupu-app .toolbar-btn {
+    padding: 10px 14px;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+.zupu-app .toolbar-btn.danger {
+    display: none;
+  }
+.zupu-app .mobile-extra {
+    flex-shrink: 0;
+  }
+.zupu-app .mobile-more-btn {
+    margin-left: auto;
+  }
+.zupu-app .inline-form {
+    gap: 8px;
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+.zupu-app .inline-form input {
+    flex: 1;
+    min-width: 0;
+    width: auto;
+    padding: 8px 10px;
+    font-size: 14px;
+  }
+.zupu-app .inline-form select {
+    padding: 8px 8px;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+.zupu-app .select-mode-hint {
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+
+}
+
+
+
+/* ===== TreeManager.css ===== */
+.zupu-app .tree-mgr-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.zupu-app .tree-mgr-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  border: none;
+  cursor: default;
+}
+.zupu-app .tree-mgr-modal {
+  position: relative;
+  background: #fff;
+  border-radius: 12px;
+  max-width: 560px;
+  width: 92vw;
+  max-height: 85vh;
+  overflow-y: auto;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+}
+.zupu-app .tree-mgr-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 24px;
+  border-bottom: 1px solid #e8ecf0;
+  position: sticky;
+  top: 0;
+  background: #fff;
+  border-radius: 12px 12px 0 0;
+  z-index: 1;
+}
+.zupu-app .tree-mgr-header h2 {
+  font-size: 18px;
+  font-weight: 700;
+  margin: 0;
+  color: #1a1a2e;
+}
+.zupu-app .tree-mgr-close {
+  background: none;
+  border: none;
+  font-size: 20px;
+  cursor: pointer;
+  color: #999;
+  padding: 4px 8px;
+  border-radius: 4px;
+  line-height: 1;
+}
+.zupu-app .tree-mgr-close:hover {
+  background: #f0f0f0;
+  color: #333;
+}
+.zupu-app .tree-mgr-body {
+  padding: 16px 24px 24px;
+}
+.zupu-app .tree-mgr-search-bar {
+  position: relative;
+  padding: 12px 24px;
+  border-bottom: 1px solid #e8ecf0;
+}
+.zupu-app .tree-mgr-search-bar .tree-mgr-search-input {
+  width: 100%;
+}
+.zupu-app .tree-mgr-search-bar .tree-mgr-search-results {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  z-index: 10;
+  background: #fff;
+}
+.zupu-app .tree-mgr-search-bar .tree-mgr-show-all-btn {
+  margin-top: 8px;
+}
+.zupu-app .tree-mgr-section {
+  margin-bottom: 24px;
+}
+.zupu-app .tree-mgr-section:last-child {
+  margin-bottom: 0;
+}
+.zupu-app .tree-mgr-section h3 {
+  font-size: 15px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 4px;
+}
+.zupu-app .tree-mgr-hint {
+  font-size: 13px;
+  color: #999;
+  margin-bottom: 12px;
+}
+.zupu-app .tree-mgr-search-input {
+  padding: 8px 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+  width: 100%;
+}
+.zupu-app .tree-mgr-search-input:focus {
+  border-color: #4a90d9;
+}
+.zupu-app .tree-mgr-search-results {
+  border: 1px solid #e8ecf0;
+  border-radius: 8px;
+  max-height: 200px;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+.zupu-app .tree-mgr-search-option {
+  display: block;
+  width: 100%;
+  padding: 8px 14px;
+  border: none;
+  background: none;
+  text-align: left;
+  font-size: 13px;
+  color: #333;
+  cursor: pointer;
+}
+.zupu-app .tree-mgr-search-option:hover {
+  background: #f0f4ff;
+}
+.zupu-app .tree-mgr-show-all-btn {
+  padding: 8px 14px;
+  border: 1px solid #c0d0f0;
+  border-radius: 8px;
+  background: #f0f4ff;
+  color: #4a90d9;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: left;
+}
+.zupu-app .tree-mgr-show-all-btn:hover {
+  background: #e0ecff;
+}
+.zupu-app .existing-trees {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.zupu-app .existing-tree-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border: 1px solid #e8ecf0;
+  border-radius: 8px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.2s;
+  width: 100%;
+  text-align: left;
+}
+.zupu-app .existing-tree-item:hover {
+  border-color: #4a90d9;
+  background: #f8faff;
+}
+.zupu-app .existing-tree-item-unloaded {
+  border-style: dashed;
+  opacity: 0.75;
+}
+.zupu-app .existing-tree-item-unloaded:hover {
+  opacity: 1;
+}
+.zupu-app .existing-tree-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.zupu-app .existing-tree-name {
+  font-weight: 500;
+  color: #333;
+}
+.zupu-app .tree-badge-sample {
+  font-size: 11px;
+  color: #4a90d9;
+  background: #eef4ff;
+  border: 1px solid #c0d0f0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  line-height: 1.4;
+}
+.zupu-app .existing-tree-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.zupu-app .existing-tree-count {
+  font-size: 12px;
+  color: #999;
+  background: #f0f0f0;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+.zupu-app .tree-delete-btn {
+  background: none;
+  border: none;
+  color: #ccc;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  line-height: 1;
+  transition: all 0.2s;
+}
+.zupu-app .tree-delete-btn:hover {
+  color: #e55;
+  background: #fff0f0;
+}
+.zupu-app .tree-load-btn {
+  padding: 4px 12px;
+  border: 1px solid #4a90d9;
+  border-radius: 6px;
+  background: #4a90d9;
+  color: #fff;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.zupu-app .tree-load-btn:hover {
+  background: #3a7bc8;
+}
+.zupu-app .new-tree-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.zupu-app .form-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.zupu-app .form-row label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #555;
+}
+.zupu-app .form-row input {
+  padding: 8px 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.zupu-app .form-row input:focus {
+  border-color: #4a90d9;
+}
+.zupu-app .form-row-inline {
+  display: flex;
+  gap: 8px;
+}
+.zupu-app .form-row-inline input {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.zupu-app .form-row-inline input:focus {
+  border-color: #4a90d9;
+}
+.zupu-app .form-row-inline select {
+  padding: 8px 10px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.zupu-app .new-tree-btn {
+  padding: 10px 0;
+  border: none;
+  border-radius: 8px;
+  background: #4a90d9;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.zupu-app .new-tree-btn:hover:not(:disabled) {
+  background: #3a7bc8;
+}
+.zupu-app .new-tree-btn:disabled {
+  background: #ccc;
+  cursor: default;
+}
+@media (max-width: 640px) {.zupu-app .tree-mgr-modal {
+    width: 96vw;
+    max-height: 90vh;
+  }
+.zupu-app .tree-mgr-body {
+    padding: 12px 16px 20px;
+  }
+
+}
+
+

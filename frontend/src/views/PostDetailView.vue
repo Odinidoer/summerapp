@@ -128,4 +128,21 @@ onMounted(async () => {
 .markdown-body {
   margin-top: 18px;
 }
+
+@media (min-width: 900px) {
+  .detail-inner {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 28px 24px 88px;
+  }
+
+  .detail-inner h1 {
+    font-size: 30px;
+  }
+
+  .detail-cover {
+    max-height: 420px;
+    object-fit: cover;
+  }
+}
 </style>

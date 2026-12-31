@@ -110,6 +110,77 @@ summer-app/
 | POST | `/api/admin/upload` | 是 | 上传图片（JPG/PNG/GIF/WEBP，默认上限 5MB） |
 | GET | `/api/health` | 否 | 健康检查 |
 
+## 飞书确认登录（用户名 + 随机确认码 + 飞书确认）
+
+登录不再使用密码，采用「用户名 + 随机确认码 + 飞书确认」：
+
+1. 访客只需输入用户名，后端校验用户名存在后生成一次性登录请求（默认 60 秒内有效）与 15 位随机确认码，并向飞书发送确认卡片（用户名不存在直接拒绝，不发飞书消息）
+2. 飞书卡片包含：**确认码**、登录账号、**登录 IP**、设备信息、请求时间；同时访客页面显示大号**确认码**
+3. 管理员核对「卡片确认码 == 访客页面确认码」且 IP 正常后，直接在飞书卡片上点「同意登录」或「拒绝」（点击后卡片原地更新为结果并弹出 toast，不跳转网页；同网络多人同时登录也能靠确认码区分）
+4. 访客页面轮询状态，同意后自动登录；拒绝/过期会提示并可重新发送；确认后飞书卡片更新为最终结果
+
+未配置 `FEISHU_APP_ID` / `FEISHU_APP_SECRET` 时无法登录（返回 503），不会降级为无确认登录。登录态有效期为 7 天（JWT 有效期与 Cookie max-age 均为一周），一周内免登录。
+
+### 飞书开放平台配置
+
+应用需要：
+
+1. 开启「机器人」应用能力
+2. 权限管理开通：`im:message:send_as_bot`（以机器人身份发送消息）；如需自动定位机器人所在会话，还需 `im:chat:readonly`（或直接在 `.env` 配置 `FEISHU_RECEIVER_ID`）
+3. 「事件与回调」→「回调配置」中，订阅方式选择 **使用长连接接收回调**（后端启动 `lark-oapi` WebSocket 长连接接收卡片按钮回调，无需公网 HTTPS 回调地址）
+4. 创建并发布应用版本，且机器人可见范围包含接收人 / 机器人已加入目标群
+5. 将机器人拉进一个群（如未配置 `FEISHU_RECEIVER_ID`，确认卡片会发到机器人所在的第一个群）
+
+### 相关环境变量
+
+| 变量 | 说明 |
+| --- | --- |
+| `FEISHU_APP_ID` / `FEISHU_APP_SECRET` | 飞书应用凭证，留空则回退为仅账号密码登录 |
+| `FEISHU_RECEIVER_ID` / `FEISHU_RECEIVER_TYPE` | 接收确认消息的对象，留空则自动取机器人所在第一个群；类型可按 `oc_`/`ou_`/`on_` 前缀自动判断，也可显式指定 `chat_id`/`open_id`/`union_id`/`email` |
+| `PUBLIC_BASE_URL` | 保留项（卡片按钮现已改为长连接回传交互，不再生成跳转链接，可留空） |
+| `LOGIN_REQUEST_EXPIRE_SECONDS` | 确认请求有效期，默认 60 秒（超过后请求失效，需重新发起） |
+
+相关接口：`POST /api/auth/login`（传 `username`；返回 `require_confirm`、`request_id`、`confirm_code`、`expires_in`，不直接返回 token）、`GET /api/auth/feishu/status/{request_id}`（轮询状态，同意后返回 JWT）、`GET /api/auth/feishu/action?token=...&action=approve|deny`（卡片按钮入口，返回结果页）。
+
+## 备份与跨服务器迁移
+
+提供两个脚本，可把**源码 + `.env` + PostgreSQL 全量数据 + 上传图片**打成一个归档包，在新服务器上一条命令还原。
+
+### 1. 在旧服务器执行备份
+
+```bash
+./scripts/backup.sh
+# 或指定输出目录：./scripts/backup.sh /data/backups
+```
+
+生成 `backups/summer-app-backup-YYYYmmdd-HHMMSS.tar.gz`，包含：
+
+| 内容 | 说明 |
+| --- | --- |
+| `source/` | 完整项目源码（含 `.env`、`.git`，不含 `node_modules` / `backups`） |
+| `db.sql` | `pg_dump --clean --if-exists --no-owner` 导出的数据库 |
+| `uploads/` | 上传的所有图片文件 |
+| `manifest.json` | 备份时间、主机名、数据库名、图片数量 |
+
+### 2. 在新服务器执行恢复
+
+前提：新服务器已安装 Docker 与 Docker Compose 插件，且能联网拉取镜像/依赖。
+
+```bash
+# 把备份包和恢复脚本传到新服务器后（只需这两个文件）
+./scripts/restore.sh summer-app-backup-20261231-134306.tar.gz
+# 可选参数：指定目标目录 / 覆盖已有目录 / 自动配置 80 端口反代
+./scripts/restore.sh <备份包.tar.gz> /opt/summer-app --force --with-nginx
+```
+
+恢复脚本会自动完成：解压源码 → 启动数据库并导入 `db.sql` → `docker compose up -d --build` 构建启动 → 等待后端健康 → 还原上传图片 → 打印访问地址与容器状态。恢复后数据库内容、管理员账号、已上传图片与原服务器一致。
+
+注意事项：
+
+- 备份包内含 `.env`（数据库密码、JWT 密钥、管理员账号），请妥善保管，不要提交到 git 或公开渠道。
+- 宿主机 nginx 的 80 端口反代配置依赖目标服务器环境，不会在恢复时自动覆盖；需要时加 `--with-nginx` 参数，或恢复后按上文手动安装 `deploy/nginx/port80.conf`。
+- 新服务器首次恢复需要联网构建镜像（与首次部署耗时相近）；同机重复演练可复用构建缓存。
+
 ## 生产部署说明
 
 `frontend/Dockerfile` 额外保留了 `prod` 阶段（构建静态文件 + nginx，反向代理 `/api` 与 `/uploads` 到后端），后端镜像本身使用非 reload 的命令。上线时可将 `docker-compose.yml` 中 frontend 的 `build.target` 改为 `prod`、端口改回 `8080:80` 并去掉源码挂载；同时务必修改 `.env` 中的 `JWT_SECRET`、`ADMIN_PASSWORD` 与数据库密码。

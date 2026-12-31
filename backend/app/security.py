@@ -1,8 +1,9 @@
+import secrets
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -32,6 +33,39 @@ def create_access_token(username: str) -> str:
         "exp": now + timedelta(minutes=settings.access_token_expire_minutes),
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+# 去掉易混淆字符（0/O/1/I/L）的确认码字符集
+_CONFIRM_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+
+
+def generate_confirm_code(length: int = 15) -> str:
+    return "".join(secrets.choice(_CONFIRM_CODE_ALPHABET) for _ in range(length))
+
+
+def get_client_ip(request: Request) -> str:
+    # 宿主机 nginx 会写入不可伪造的 X-Real-IP
+    real_ip = (request.headers.get("x-real-ip") or "").strip()
+    if real_ip:
+        return real_ip
+    xff = (request.headers.get("x-forwarded-for") or "").strip()
+    if xff:
+        return xff.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def get_username_from_token(token: str) -> str | None:
+    """仅校验 JWT 签名与有效期，返回用户名；无效返回 None。"""
+    if not token:
+        return None
+    try:
+        payload = jwt.decode(
+            token, settings.jwt_secret, algorithms=[settings.jwt_algorithm]
+        )
+    except jwt.PyJWTError:
+        return None
+    username = payload.get("sub")
+    return username if isinstance(username, str) and username else None
 
 
 def get_current_user(

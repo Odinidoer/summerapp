@@ -1,0 +1,311 @@
+/* 族谱视图集成到 summer-app 外壳中的适配样式 */
+
+.zupu-app {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', 'Noto Sans SC', 'Segoe UI', sans-serif;
+  line-height: 1.5;
+  color: #213547;
+  font-size: 14px;
+  background: #fff;
+  -webkit-font-smoothing: antialiased;
+}
+
+.with-tabbar .zupu-app {
+  height: calc(100dvh - 64px - env(safe-area-inset-bottom, 0px));
+}
+
+.is-desktop .zupu-app {
+  height: calc(100dvh - 64px);
+}
+
+.zupu-app .app {
+  width: 100%;
+  height: 100%;
+}
+
+.zupu-app .toolbar-extras-wrapper {
+  min-width: 0;
+}
+
+.zupu-app .zupu-back-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #f2f4f7;
+  color: #213547;
+  font-size: 17px;
+  flex-shrink: 0;
+  text-decoration: none;
+}
+
+@media (max-width: 899px) {
+  .zupu-app .zupu-back-btn {
+    display: inline-flex;
+  }
+}
+
+.zupu-app .more-menu a.more-menu-item {
+  text-decoration: none;
+}
+
+.zupu-app .save-status {
+  font-size: 12px;
+  color: #999;
+  white-space: nowrap;
+  margin-left: 4px;
+}
+
+.zupu-app .save-status.error {
+  color: #e5484d;
+}
+
+.zupu-app .readonly-hint {
+  font-size: 12px;
+  color: #8a8f99;
+  white-space: nowrap;
+}
+
+.zupu-app .sidebar-avatar.readonly {
+  cursor: default;
+}
+
+.zupu-app .relation-row-name.navigable {
+  cursor: pointer;
+}
+
+/* ---------- 头像裁剪弹窗（自实现，无第三方依赖） ---------- */
+
+.zupu-app .crop-container {
+  display: flex;
+  justify-content: center;
+  margin: 12px 0 18px;
+  max-height: 400px;
+}
+
+.zupu-app .crop-stage {
+  position: relative;
+  display: inline-block;
+  user-select: none;
+  touch-action: none;
+  line-height: 0;
+}
+
+.zupu-app .crop-stage img {
+  display: block;
+  max-height: 400px;
+  max-width: 100%;
+  pointer-events: none;
+}
+
+.zupu-app .crop-box {
+  position: absolute;
+  border: 2px solid #4a90d9;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+  cursor: move;
+  box-sizing: border-box;
+}
+
+.zupu-app .crop-box::before,
+.zupu-app .crop-box::after {
+  content: '';
+  position: absolute;
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.zupu-app .crop-box::before {
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+}
+
+.zupu-app .crop-box::after {
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+}
+
+.zupu-app .crop-handle {
+  position: absolute;
+  right: -8px;
+  bottom: -8px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #4a90d9;
+  border: 2px solid #fff;
+  cursor: nwse-resize;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+/* ---------- 只读访客提示 ---------- */
+
+.zupu-app .family-tree-empty-hint {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: #8a8f99;
+  font-size: 14px;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.zupu-app .image-missing-hint {
+  font-size: 12px;
+  color: #bbb;
+}
+
+/* 移动端工具栏底部操作条保持在应用内容底部（已在生成样式中改为 absolute） */
+.zupu-app .toolbar-right {
+  bottom: 0;
+}
+
+/* 详情区域滚动条在窄屏下更细 */
+.zupu-app .sidebar {
+  scrollbar-width: thin;
+}
+
+.zupu-loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1500;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #fafbfc;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.zupu-retry-btn {
+  padding: 8px 18px;
+  border: none;
+  border-radius: 8px;
+  background: #4a90d9;
+  color: #fff;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+@media (min-width: 641px) {
+  .zupu-app .toolbar-extras {
+    padding-right: 12px;
+  }
+}
+
+/* ---------- 移动端紧凑布局：给画布留出更多空间 ---------- */
+
+@media (max-width: 640px) {
+  .zupu-app .privacy-banner {
+    padding: 6px 12px;
+    font-size: 12px;
+    line-height: 1.4;
+    align-items: center;
+  }
+
+  .zupu-app .privacy-dismiss-btn {
+    padding: 3px 8px;
+    font-size: 12px;
+    margin-left: 8px;
+  }
+
+  .zupu-app .toolbar {
+    padding: 7px 12px;
+    min-height: 44px;
+  }
+
+  .zupu-app .toolbar-left {
+    gap: 8px;
+  }
+
+  .zupu-app .app-title {
+    font-size: 18px;
+    letter-spacing: 0;
+  }
+
+  .zupu-app .person-count {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    font-size: 11px;
+  }
+
+  .zupu-app .toolbar-right {
+    padding: 6px 10px;
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    gap: 6px;
+  }
+
+  .zupu-app .toolbar-btn {
+    padding: 9px 12px;
+    font-size: 13px;
+  }
+
+  .zupu-app .mobile-more-btn {
+    padding: 8px 12px;
+  }
+
+  .zupu-app .app-body {
+    padding-bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .zupu-app .zoom-controls {
+    bottom: 10px;
+    right: 10px;
+    gap: 4px;
+    padding: 4px 6px;
+    border-radius: 8px;
+  }
+
+  .zupu-app .zoom-controls button {
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
+    border-radius: 6px;
+  }
+
+  .zupu-app .zoom-controls span {
+    min-width: 32px;
+    font-size: 11px;
+  }
+
+  .zupu-app .more-menu {
+    min-width: 148px;
+  }
+
+  .zupu-app .sidebar {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.zupu-app .more-menu.mobile-floating {
+  position: absolute;
+  top: auto;
+  left: auto;
+  right: 12px;
+  bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+  display: block;
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+  z-index: 205;
+}
+
+.zupu-app .more-menu-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 199;
+}

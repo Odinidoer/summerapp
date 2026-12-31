@@ -1,0 +1,53 @@
+.privacy-banner {
+  width: 100%;
+  z-index: 50;
+  background-color: #e8f4fd;
+  border-bottom: 1px solid #b8daef;
+  padding: 14px 24px;
+  font-size: 14px;
+  line-height: 1.5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  color: #2c3e50;
+  flex-shrink: 0;
+}
+
+.privacy-dismiss-btn {
+  background: transparent;
+  border: none;
+  color: #4a90d9;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 6px 16px;
+  border-radius: 6px;
+  transition: background-color 0.2s ease;
+  white-space: nowrap;
+  font-weight: 500;
+  margin-left: 16px;
+}
+
+.privacy-dismiss-btn:hover {
+  background-color: #d5e7fa;
+}
+
+@media (max-width: 640px) {
+  .privacy-banner {
+    padding: 12px 14px;
+    font-size: 13px;
+    line-height: 1.5;
+    flex-wrap: wrap;
+  }
+
+  .privacy-banner span {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .privacy-dismiss-btn {
+    font-size: 13px;
+    margin-left: 12px;
+    flex-shrink: 0;
+  }
+}

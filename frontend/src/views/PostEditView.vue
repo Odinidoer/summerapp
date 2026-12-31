@@ -366,4 +366,24 @@ async function save() {
   color: var(--danger);
   text-align: center;
 }
+
+@media (min-width: 900px) {
+  .form-body {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 20px 20px 72px;
+  }
+
+  .textarea {
+    min-height: 320px;
+  }
+
+  .upload-box {
+    padding: 40px 0;
+  }
+
+  .cover-preview img {
+    aspect-ratio: 16 / 6;
+  }
+}
 </style>

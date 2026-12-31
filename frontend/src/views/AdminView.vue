@@ -301,4 +301,39 @@ onBeforeUnmount(() => clearTimeout(debounceTimer))
   gap: 8px;
   margin-top: 12px;
 }
+
+@media (min-width: 900px) {
+  .admin-head {
+    padding: 36px max(32px, calc((100vw - 1000px) / 2)) 16px;
+    background: transparent;
+  }
+
+  .admin-head h1 {
+    font-size: 26px;
+  }
+
+  .toolbar {
+    padding: 6px max(32px, calc((100vw - 1000px) / 2)) 8px;
+  }
+
+  .search-field {
+    max-width: 420px;
+  }
+
+  .list {
+    padding: 16px max(32px, calc((100vw - 1000px) / 2)) 64px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+
+  .list > .state-box,
+  .list > .btn-block {
+    grid-column: 1 / -1;
+  }
+
+  .row-card:hover {
+    box-shadow: 0 10px 28px rgba(35, 39, 47, 0.08);
+  }
+}
 </style>

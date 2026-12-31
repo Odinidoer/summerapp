@@ -376,4 +376,80 @@ onBeforeUnmount(() => clearTimeout(debounceTimer))
   font-size: 12px;
   color: var(--muted);
 }
+
+@media (min-width: 900px) {
+  .hero {
+    padding: 44px max(32px, calc((100vw - 1120px) / 2)) 30px;
+    border-radius: 0 0 32px 32px;
+  }
+
+  .hero h1 {
+    font-size: 34px;
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 3px;
+  }
+
+  .subtitle {
+    font-size: 15px;
+  }
+
+  .hero-action {
+    width: 44px;
+    height: 44px;
+  }
+
+  .hero-search {
+    max-width: 540px;
+    margin-top: 22px;
+    padding: 11px 18px;
+  }
+
+  .hero-search input {
+    font-size: 15px;
+  }
+
+  .tag-bar {
+    padding: 20px max(32px, calc((100vw - 1120px) / 2)) 0;
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+
+  .feed {
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 24px;
+    padding: 20px max(32px, calc((100vw - 1120px) / 2)) 64px;
+    align-items: start;
+  }
+
+  .post-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 32px rgba(35, 39, 47, 0.1);
+  }
+
+  .card-body {
+    padding: 16px 18px;
+  }
+
+  .card-body h2 {
+    font-size: 18px;
+  }
+
+  .excerpt {
+    font-size: 14px;
+  }
+
+  .load-more {
+    grid-column: 1 / -1;
+    width: 100%;
+    max-width: 340px;
+    margin: 4px auto 0;
+  }
+
+  .state-box {
+    grid-column: 1 / -1;
+  }
+}
 </style>

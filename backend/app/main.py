@@ -1,15 +1,21 @@
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
+import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 
+from . import feishu
 from .config import settings
 from .database import Base, SessionLocal, engine
-from .models import Post, User
-from .routers import auth, posts
-from .security import hash_password
+from .models import GenealogyImage, GenealogyState, Post, User
+from .routers import auth, feishu_auth, genealogy, posts
+from .security import get_username_from_token, hash_password
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s - %(message)s")
 
 SEED_POSTS = [
     {
@@ -50,6 +56,24 @@ SEED_POSTS = [
 def init_db() -> None:
     settings.upload_dir.mkdir(parents=True, exist_ok=True)
     Base.metadata.create_all(bind=engine)
+    # 轻量字段迁移：为已存在的 login_requests 表补充新列
+    with engine.begin() as conn:
+        conn.execute(
+            text(
+                "ALTER TABLE login_requests ADD COLUMN IF NOT EXISTS username VARCHAR(64) NOT NULL DEFAULT ''"
+            )
+        )
+        conn.execute(
+            text(
+                "ALTER TABLE login_requests ADD COLUMN IF NOT EXISTS confirm_code VARCHAR(16) NOT NULL DEFAULT ''"
+            )
+        )
+        # 确认码长度调整为 15 位，扩容旧列
+        conn.execute(
+            text(
+                "ALTER TABLE login_requests ALTER COLUMN confirm_code TYPE VARCHAR(32)"
+            )
+        )
     with SessionLocal() as db:
         admin = db.query(User).filter(User.username == settings.admin_username).first()
         if admin is None:
@@ -70,6 +94,8 @@ def init_db() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    # 启动飞书长连接接收卡片回传回调（点击同意/拒绝直接在飞书内完成）
+    feishu.start_card_callback_ws()
     yield
 
 
@@ -85,8 +111,25 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(feishu_auth.router)
 app.include_router(posts.public_router)
 app.include_router(posts.admin_router)
+app.include_router(genealogy.public_router)
+app.include_router(genealogy.admin_router)
+
+
+@app.middleware("http")
+async def protect_uploads(request: Request, call_next):
+    """上传的图片/文件也需要登录态（Cookie 或 Authorization 中的 JWT）。"""
+    if request.url.path.startswith("/uploads/"):
+        token = request.cookies.get("summer_token") or ""
+        if not token:
+            auth_header = request.headers.get("authorization") or ""
+            if auth_header.lower().startswith("bearer "):
+                token = auth_header[7:].strip()
+        if not get_username_from_token(token):
+            return JSONResponse(status_code=401, content={"detail": "请先登录"})
+    return await call_next(request)
 
 settings.upload_dir.mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=str(settings.upload_dir)), name="uploads")

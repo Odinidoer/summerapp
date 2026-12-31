@@ -10,8 +10,9 @@ __pycache__/
 node_modules/
 dist/
 
-# 前端构建产物 / 上传文件
+# 前端构建产物 / 上传文件 / 备份包
 backend/uploads/
+backups/
 
 # 编辑器
 .idea/

@@ -16,6 +16,12 @@ export async function login(username, password) {
   return data
 }
 
+export function loginWithToken(token, username) {
+  setSession(token, username || '')
+  auth.token = token
+  auth.username = username || ''
+}
+
 export function logout() {
   setSession(null)
   auth.token = ''
