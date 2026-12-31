@@ -1,24 +1,21 @@
 #!/usr/bin/env bash
 # 一键恢复：从备份包还原源码、PostgreSQL 数据库、上传图片并启动容器
-# 用法：./scripts/restore.sh <备份文件.tar.gz> [目标目录] [--force] [--with-nginx]
-#   --force       目标目录非空时强制覆盖恢复（会先停掉目标目录已有容器）
-#   --with-nginx  自动把 80 端口反代配置安装到宿主机 nginx（需要 sudo 权限）
+# 用法：./scripts/restore.sh <备份文件.tar.gz> [目标目录] [--force]
+#   --force  目标目录非空时强制覆盖恢复（会先停掉目标目录已有容器）
 set -euo pipefail
 
 usage() {
-  echo "用法: $0 <备份文件.tar.gz> [目标目录] [--force] [--with-nginx]"
+  echo "用法: $0 <备份文件.tar.gz> [目标目录] [--force]"
   echo "  目标目录默认: \$PWD/summer-app"
 }
 
 ARCHIVE=""
 TARGET=""
 FORCE=0
-WITH_NGINX=0
 
 for arg in "$@"; do
   case "$arg" in
     --force) FORCE=1 ;;
-    --with-nginx) WITH_NGINX=1 ;;
     -h|--help) usage; exit 0 ;;
     *)
       if [ -z "$ARCHIVE" ]; then
@@ -145,31 +142,8 @@ else
   echo "    备份中没有上传图片，跳过"
 fi
 
-if [ "$WITH_NGINX" -eq 1 ]; then
-  echo "==> 安装宿主机 nginx 80 端口反代配置"
-  if [ -f /etc/nginx/sites-available/default ] && [ -f "$TARGET/deploy/nginx/port80.conf" ]; then
-    SUDO=""
-    [ "$(id -u)" -ne 0 ] && SUDO="sudo"
-    $SUDO cp /etc/nginx/sites-available/default /etc/nginx/sites-available/default.bak 2>/dev/null || true
-    $SUDO cp "$TARGET/deploy/nginx/port80.conf" /etc/nginx/sites-available/default
-    if $SUDO nginx -t >/dev/null 2>&1; then
-      $SUDO systemctl reload nginx
-      echo "    nginx 已重载，可通过 80 端口访问"
-    else
-      echo "警告：nginx 配置校验失败，已跳过重载" >&2
-    fi
-  else
-    echo "    未检测到宿主机 nginx，跳过"
-  fi
-fi
-
 echo ""
 echo "恢复完成！容器状态："
 docker compose ps --format 'table {{.Name}}\t{{.Status}}\t{{.Ports}}'
 echo ""
-echo "访问地址：http://<服务器IP>/ 或 http://<服务器IP>:${WEB_PORT:-8080}"
-if [ "$WITH_NGINX" -ne 1 ]; then
-  echo "如需 80 端口访问，可执行："
-  echo "  sudo cp $TARGET/deploy/nginx/port80.conf /etc/nginx/sites-available/default"
-  echo "  sudo nginx -t && sudo systemctl reload nginx"
-fi
+echo "访问地址：http://<服务器IP>（前端容器直接映射 ${WEB_PORT:-80} 端口）"

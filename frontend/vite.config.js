@@ -20,8 +20,9 @@ export default defineConfig({
       usePolling,
     },
     proxy: {
-      '/api': proxyTarget,
-      '/uploads': proxyTarget,
+      // xfwd 会把访客真实地址写入 X-Forwarded-For，供后端登录确认卡片展示真实 IP
+      '/api': { target: proxyTarget, xfwd: true },
+      '/uploads': { target: proxyTarget, xfwd: true },
     },
   },
 })

@@ -44,13 +44,16 @@ def generate_confirm_code(length: int = 15) -> str:
 
 
 def get_client_ip(request: Request) -> str:
-    # 宿主机 nginx 会写入不可伪造的 X-Real-IP
+    # 若有前置代理（nginx）写入的 X-Real-IP，优先使用
     real_ip = (request.headers.get("x-real-ip") or "").strip()
     if real_ip:
         return real_ip
+    # Vite 代理 xfwd 会把真实连接地址追加到 X-Forwarded-For 末尾，取最后一个防伪造
     xff = (request.headers.get("x-forwarded-for") or "").strip()
     if xff:
-        return xff.split(",")[0].strip()
+        parts = [p.strip() for p in xff.split(",") if p.strip()]
+        if parts:
+            return parts[-1]
     return request.client.host if request.client else "unknown"
 
 

@@ -76,7 +76,7 @@ services:
       # vite 代理目标指向后端容器
       VITE_PROXY_TARGET: http://backend:8000
       # HMR websocket 使用宿主机访问端口
-      VITE_HMR_CLIENT_PORT: ${WEB_PORT:-8080}
+      VITE_HMR_CLIENT_PORT: ${WEB_PORT:-80}
       # 文件监听异常时（如 WSL / 远程挂载）可设为 1 启用轮询
       VITE_USE_POLLING: ${VITE_USE_POLLING:-0}
     volumes:
@@ -85,7 +85,8 @@ services:
       # 保留容器内 node_modules，避免被宿主机空目录覆盖
       - /app/node_modules
     ports:
-      - "${WEB_PORT:-8080}:5173"
+      # 直接由 Docker 对外提供 80 端口（不再经宿主机 nginx 反代）
+      - "${WEB_PORT:-80}:5173"
     depends_on:
       backend:
         condition: service_healthy

@@ -22,22 +22,12 @@ docker compose logs -f backend frontend
 
 | 地址 | 说明 |
 | --- | --- |
-| http://服务器IP/ | 手机页面（80 端口，经宿主机 nginx 反代到 8080） |
-| http://服务器IP:8080 | 手机页面（前端 dev server 直连端口） |
+| http://服务器IP/ | 手机页面（前端容器直接映射 80 端口） |
 | http://127.0.0.1:8000/docs | FastAPI 接口文档（Swagger，仅宿主机本机可访问） |
 
-> 安全说明：PostgreSQL（5432）不映射宿主机端口，仅在 Docker 内网可达；后端 8000 仅绑定 `127.0.0.1`，不暴露到局域网/公网，外部请求统一经前端 80/8080 代理进入。
+> 安全说明：PostgreSQL（5432）不映射宿主机端口，仅在 Docker 内网可达；后端 8000 仅绑定 `127.0.0.1`，不暴露到局域网/公网，外部请求统一经前端 80 端口进入。
 
-### 通过 80 端口访问
-
-宿主机自带的 nginx 占用了 80 端口（同机还有 3389 端口的转发站点，不能直接停掉 nginx），因此采用反向代理方式把 80 转发到前端容器映射的 `127.0.0.1:8080`，配置保存在 `deploy/nginx/port80.conf`，已安装到 `/etc/nginx/sites-available/default`（原文件备份为 `default.bak`）。重新安装命令：
-
-```bash
-sudo cp deploy/nginx/port80.conf /etc/nginx/sites-available/default
-sudo nginx -t && sudo systemctl reload nginx
-```
-
-该代理支持 WebSocket 升级，通过 80 端口访问时 HMR 同样生效。
+> 80 端口由 Docker 直接映射到前端容器（`WEB_PORT=80`）。如果宿主机上已有其他服务占用 80（如系统 nginx），需先释放（停止服务或移除其 80 站点）；需要改端口时在 `.env` 里改 `WEB_PORT` 并 `docker compose up -d` 即可。
 
 默认管理员账号在 `.env` 中配置，登录入口在页面底部「登录」或右上角图标。
 
@@ -45,7 +35,7 @@ sudo nginx -t && sudo systemctl reload nginx
 
 `docker-compose.yml` 默认就是开发模式，源码目录通过 bind mount 挂载进容器：
 
-- **前端**：容器内运行 `vite dev server`（端口 5173，映射到宿主机 `WEB_PORT`，默认 8080）。修改 `frontend/src/**` 下的 `.vue` / `.js` / `.css` 后浏览器自动热更新（HMR）。
+- **前端**：容器内运行 `vite dev server`（端口 5173，映射到宿主机 `WEB_PORT`，默认 80）。修改 `frontend/src/**` 下的 `.vue` / `.js` / `.css` 后浏览器自动热更新（HMR）。
   - Vite 将 `/api`、`/uploads` 代理到后端 `http://backend:8000`（由 `VITE_PROXY_TARGET` 控制）。
   - `VITE_HMR_CLIENT_PORT` 告诉浏览器 HMR websocket 的连接端口，修改 `WEB_PORT` 时会自动同步。
   - 若在 WSL / 远程目录等场景下保存文件后没有触发更新，把 `.env` 里的 `VITE_USE_POLLING=1` 打开轮询后重建前端容器即可。
@@ -59,7 +49,6 @@ sudo nginx -t && sudo systemctl reload nginx
 summer-app/
 ├── docker-compose.yml          # db + backend + frontend 编排（开发模式）
 ├── .env.example                # 环境变量模板
-├── deploy/nginx/port80.conf    # 宿主机 nginx 80 端口反代配置
 ├── backend/
 │   ├── Dockerfile
 │   ├── requirements.txt
@@ -169,8 +158,8 @@ summer-app/
 ```bash
 # 把备份包和恢复脚本传到新服务器后（只需这两个文件）
 ./scripts/restore.sh summer-app-backup-20261231-134306.tar.gz
-# 可选参数：指定目标目录 / 覆盖已有目录 / 自动配置 80 端口反代
-./scripts/restore.sh <备份包.tar.gz> /opt/summer-app --force --with-nginx
+# 可选参数：指定目标目录 / 覆盖已有目录
+./scripts/restore.sh <备份包.tar.gz> /opt/summer-app --force
 ```
 
 恢复脚本会自动完成：解压源码 → 启动数据库并导入 `db.sql` → `docker compose up -d --build` 构建启动 → 等待后端健康 → 还原上传图片 → 打印访问地址与容器状态。恢复后数据库内容、管理员账号、已上传图片与原服务器一致。
@@ -178,7 +167,7 @@ summer-app/
 注意事项：
 
 - 备份包内含 `.env`（数据库密码、JWT 密钥、管理员账号），请妥善保管，不要提交到 git 或公开渠道。
-- 宿主机 nginx 的 80 端口反代配置依赖目标服务器环境，不会在恢复时自动覆盖；需要时加 `--with-nginx` 参数，或恢复后按上文手动安装 `deploy/nginx/port80.conf`。
+- 恢复后前端容器默认直接映射宿主机 80 端口，新服务器上请确保 80 端口未被占用（否则修改 `.env` 的 `WEB_PORT` 后 `docker compose up -d`）。
 - 新服务器首次恢复需要联网构建镜像（与首次部署耗时相近）；同机重复演练可复用构建缓存。
 
 ## 生产部署说明
