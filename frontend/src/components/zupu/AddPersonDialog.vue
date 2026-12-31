@@ -16,6 +16,8 @@ const RELATION_OPTIONS = [
   { value: 'mother', labelKey: 'mother', defaultGender: 'female' },
   { value: 'son', labelKey: 'son', defaultGender: 'male' },
   { value: 'daughter', labelKey: 'daughter', defaultGender: 'female' },
+  { value: 'brother', labelKey: 'brother', defaultGender: 'male' },
+  { value: 'sister', labelKey: 'sister', defaultGender: 'female' },
   { value: 'husband', labelKey: 'husband', defaultGender: 'male' },
   { value: 'wife', labelKey: 'wife', defaultGender: 'female' },
 ]

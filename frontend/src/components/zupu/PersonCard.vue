@@ -29,6 +29,8 @@ const props = defineProps({
   selectMode: { type: Boolean, default: false },
   isSelected: { type: Boolean, default: false },
   moveTargetMode: { type: Boolean, default: false },
+  relationLabel: { type: String, default: '' },
+  isRelationSelf: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['add-relation', 'drag-start', 'move-target-pick', 'show-family-intro'])
@@ -88,6 +90,16 @@ const layoutY = computed(() => {
   const yearY = cursor
   return { titleY, genderTextY, yearY }
 })
+
+const displayRelationLabel = computed(() => {
+  const chars = [...(props.relationLabel || '')]
+  if (chars.length > 5) return chars.slice(0, 5).join('') + '…'
+  return chars.join('')
+})
+
+const relationLabelWidth = computed(() =>
+  Math.max(34, [...displayRelationLabel.value].length * 10 + 12),
+)
 
 function handleCardClick() {
   if (props.moveTargetMode) {
@@ -223,6 +235,22 @@ function onTouchStart(e) {
         text-anchor="middle"
         font-size="10"
       >{{ isParentCollapsed ? '▶' : '▲' }}</text>
+    </g>
+
+    <g
+      v-if="relationLabel"
+      class="card-relation-label"
+      :class="{ 'is-self': isRelationSelf }"
+      :transform="`translate(${CARD_WIDTH / 2}, ${CARD_HEIGHT + 29})`"
+    >
+      <rect
+        :x="-relationLabelWidth / 2"
+        y="-9"
+        :width="relationLabelWidth"
+        height="18"
+        rx="9"
+      />
+      <text x="0" y="3.5" text-anchor="middle">{{ displayRelationLabel }}</text>
     </g>
 
     <g

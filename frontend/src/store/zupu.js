@@ -51,6 +51,7 @@ function setUnitGeneration(persons, personId, newGeneration, visited = new Set()
 
 /** 按亲属关系重新推导所有人的代际 */
 function normalizeAllGenerations(persons) {
+  let changed = false
   const visited = new Set()
   for (const startId of Object.keys(persons)) {
     if (visited.has(startId)) continue
@@ -106,9 +107,37 @@ function normalizeAllGenerations(persons) {
       if (g < minGen) minGen = g
     }
     for (const [id, g] of genMap) {
-      persons[id].generation = g - minGen + 1
+      const nextGen = g - minGen + 1
+      if (persons[id].generation !== nextGen) {
+        persons[id].generation = nextGen
+        changed = true
+      }
     }
   }
+  return changed
+}
+
+/** 建立兄弟姐妹关系：共享父母；若双方都无父母则创建一个占位父母 */
+function linkAsSiblings(fromId, targetId) {
+  const from = zupu.persons[fromId]
+  const target = zupu.persons[targetId]
+  if (!from || !target || fromId === targetId) return
+  let parentIds = [...new Set([...(from.parentIds || []), ...(target.parentIds || [])])].filter(
+    (pid) => zupu.persons[pid],
+  )
+  if (parentIds.length === 0) {
+    const parent = createPerson('父母', 'unknown', undefined, (from.generation ?? 1) - 1)
+    parent.childrenIds = [fromId, targetId]
+    zupu.persons[parent.id] = parent
+    parentIds = [parent.id]
+  }
+  for (const pid of parentIds) {
+    const parent = zupu.persons[pid]
+    if (!parent) continue
+    parent.childrenIds = [...new Set([...(parent.childrenIds || []), fromId, targetId])]
+  }
+  from.parentIds = [...new Set([...(from.parentIds || []), ...parentIds])]
+  target.parentIds = [...new Set([...(target.parentIds || []), ...parentIds])]
 }
 
 function bfsShortestPath(persons, startId, endId) {
@@ -226,6 +255,15 @@ export const zupu = reactive({
   treeNames: {},
   showTreeManager: false,
   recenterToken: 0,
+  layoutMode: (() => {
+    try {
+      const saved = localStorage.getItem('zupu_layout_mode')
+      if (saved === 'tree' || saved === 'dag' || saved === 'ring') return saved
+    } catch {
+      // ignore
+    }
+    return 'dag'
+  })(),
 
   relationMode: false,
   relationPickedIds: [],
@@ -353,6 +391,7 @@ export async function loadGenealogy() {
     zupu.sidebarOpen = false
     zupu.currentTree = data.currentTree
     zupu.treeNames = data.treeNames
+    const gensChanged = normalizeAllGenerations(zupu.persons)
     const images = {}
     for (const img of res?.images || []) {
       images[img.id] = img
@@ -362,6 +401,7 @@ export async function loadGenealogy() {
     zupu.showTreeManager = Object.keys(data.persons).length === 0
     zupu.hydrated = true
     zupu.loaded = true
+    if (gensChanged) persist()
   } catch (e) {
     zupu.loadError = e.message || '加载族谱失败'
     zupu.hydrated = true
@@ -402,6 +442,7 @@ export function removePerson(id) {
     zupu.selectedPersonId = null
     zupu.sidebarOpen = false
   }
+  normalizeAllGenerations(zupu.persons)
   persist()
 }
 
@@ -489,8 +530,29 @@ export function addRelation(fromId, relationType, newName, newGender, newBirthYe
       from.spouseIds = [...from.spouseIds, newPerson.id]
       newPerson.spouseIds = [fromId]
       break
+    case 'brother':
+    case 'sister': {
+      const parentIds = (from.parentIds || []).filter((pid) => zupu.persons[pid])
+      if (parentIds.length > 0) {
+        newPerson.parentIds = [...parentIds]
+        for (const pid of parentIds) {
+          const parent = zupu.persons[pid]
+          if (parent && !parent.childrenIds.includes(newPerson.id)) {
+            parent.childrenIds = [...parent.childrenIds, newPerson.id]
+          }
+        }
+      } else {
+        const parent = createPerson('父母', 'unknown', undefined, fromGen - 1)
+        parent.childrenIds = [fromId, newPerson.id]
+        zupu.persons[parent.id] = parent
+        from.parentIds = [...from.parentIds, parent.id]
+        newPerson.parentIds = [parent.id]
+      }
+      break
+    }
   }
 
+  normalizeAllGenerations(zupu.persons)
   zupu.anchorPersonId = fromId
   persist()
   return newPerson.id
@@ -509,10 +571,6 @@ export function addRelationToExisting(fromId, relationType, targetId) {
       if (!from.parentIds.includes(targetId)) {
         from.parentIds = [...from.parentIds, targetId]
         target.childrenIds = [...target.childrenIds, fromId]
-        const expectedGen = fromGen - 1
-        if ((target.generation ?? 1) !== expectedGen) {
-          setUnitGeneration(zupu.persons, targetId, expectedGen)
-        }
       }
       break
     case 'son':
@@ -520,10 +578,6 @@ export function addRelationToExisting(fromId, relationType, targetId) {
       if (!from.childrenIds.includes(targetId)) {
         from.childrenIds = [...from.childrenIds, targetId]
         target.parentIds = [...target.parentIds, fromId]
-        const expectedGen = fromGen + 1
-        if ((target.generation ?? 1) !== expectedGen) {
-          setUnitGeneration(zupu.persons, targetId, expectedGen)
-        }
       }
       break
     case 'husband':
@@ -531,12 +585,14 @@ export function addRelationToExisting(fromId, relationType, targetId) {
       if (!from.spouseIds.includes(targetId)) {
         from.spouseIds = [...from.spouseIds, targetId]
         target.spouseIds = [...target.spouseIds, fromId]
-        if ((target.generation ?? 1) !== fromGen) {
-          setUnitGeneration(zupu.persons, targetId, fromGen)
-        }
       }
       break
+    case 'brother':
+    case 'sister':
+      linkAsSiblings(fromId, targetId)
+      break
   }
+  normalizeAllGenerations(zupu.persons)
   zupu.anchorPersonId = fromId
   persist()
 }
@@ -560,6 +616,7 @@ export function removeSpecificRelation(personId, relType, targetId) {
       target.spouseIds = target.spouseIds.filter((id) => id !== personId)
       break
   }
+  normalizeAllGenerations(zupu.persons)
   zupu.anchorPersonId = personId
   persist()
 }
@@ -575,7 +632,22 @@ export function replaceRelation(personId, relType, oldTargetId, newTargetId) {
 export function toggleCollapse(id) {
   const person = zupu.persons[id]
   if (!person) return
-  person.collapsed = !person.collapsed
+  const memberIds = [id, ...person.spouseIds].filter((uid) => zupu.persons[uid])
+  const primaryId = [...memberIds].sort((a, b) => {
+    const pa = zupu.persons[a]
+    const pb = zupu.persons[b]
+    const ha = pa.parentIds.some((pid) => zupu.persons[pid]) ? 0 : 1
+    const hb = pb.parentIds.some((pid) => zupu.persons[pid]) ? 0 : 1
+    if (ha !== hb) return ha - hb
+    const ga = pa.gender === 'male' ? 0 : pa.gender === 'female' ? 1 : 2
+    const gb = pb.gender === 'male' ? 0 : pb.gender === 'female' ? 1 : 2
+    if (ga !== gb) return ga - gb
+    return a < b ? -1 : a > b ? 1 : 0
+  })[0]
+  const next = !(zupu.persons[primaryId]?.collapsed ?? person.collapsed)
+  for (const uid of memberIds) {
+    zupu.persons[uid].collapsed = next
+  }
   zupu.anchorPersonId = id
   persist()
 }
@@ -659,21 +731,8 @@ export function toggleRelationMode() {
 
 export function pickRelationNode(id) {
   if (!zupu.relationMode) return
-  if (zupu.relationPath) {
-    zupu.relationPickedIds = [id]
-    zupu.relationPath = null
-    return
-  }
-  if (zupu.relationPickedIds.length === 0) {
-    zupu.relationPickedIds = [id]
-    return
-  }
-  if (zupu.relationPickedIds.length === 1) {
-    if (zupu.relationPickedIds[0] === id) return
-    const path = bfsShortestPath(zupu.persons, zupu.relationPickedIds[0], id)
-    zupu.relationPickedIds = [zupu.relationPickedIds[0], id]
-    zupu.relationPath = path
-  }
+  zupu.relationPickedIds = [id]
+  zupu.relationPath = null
 }
 
 export function toggleSelectMode() {
@@ -731,6 +790,7 @@ export function removePersons(ids) {
   zupu.selectedIds = []
   zupu.selectMode = false
   zupu.moveTargetMode = false
+  normalizeAllGenerations(zupu.persons)
   persist()
 }
 
@@ -738,7 +798,6 @@ export function movePersonsToParent(personIds, targetParentId) {
   if (!canEdit()) return
   const targetParent = zupu.persons[targetParentId]
   if (!targetParent) return
-  const targetGen = targetParent.generation ?? 1
   for (const pid of personIds) {
     const person = zupu.persons[pid]
     if (!person || pid === targetParentId) continue
@@ -752,18 +811,8 @@ export function movePersonsToParent(personIds, targetParentId) {
       targetParent.childrenIds = [...targetParent.childrenIds, pid]
     }
     person.parentIds = [targetParentId]
-    setUnitGeneration(zupu.persons, pid, targetGen + 1)
   }
-  let minGen = Infinity
-  for (const p of Object.values(zupu.persons)) {
-    if (p.generation < minGen) minGen = p.generation
-  }
-  if (minGen < 1) {
-    const shift = 1 - minGen
-    for (const p of Object.values(zupu.persons)) {
-      p.generation += shift
-    }
-  }
+  normalizeAllGenerations(zupu.persons)
   zupu.selectedIds = []
   zupu.selectMode = false
   zupu.moveTargetMode = false
@@ -784,6 +833,22 @@ export function autoArrange() {
   zupu.anchorPersonId = null
   zupu.recenterToken = (zupu.recenterToken || 0) + 1
   persist()
+}
+
+export function setLayoutMode(mode) {
+  if (!['dag', 'tree', 'ring'].includes(mode)) return
+  zupu.layoutMode = mode
+  try {
+    localStorage.setItem('zupu_layout_mode', mode)
+  } catch {
+    // ignore
+  }
+  zupu.anchorPersonId = null
+  zupu.recenterToken = (zupu.recenterToken || 0) + 1
+}
+
+export function toggleLayoutMode() {
+  setLayoutMode(zupu.layoutMode === 'dag' ? 'tree' : 'dag')
 }
 
 export function setFamilyIntroPersonId(id, editMode) {

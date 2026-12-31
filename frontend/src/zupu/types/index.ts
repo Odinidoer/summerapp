@@ -26,7 +26,7 @@ export interface Person {
   familyIntro?: string;
 }
 
-export type RelationType = 'father' | 'mother' | 'son' | 'daughter' | 'husband' | 'wife';
+export type RelationType = 'father' | 'mother' | 'son' | 'daughter' | 'brother' | 'sister' | 'husband' | 'wife';
 
 export interface LayoutNode {
   id: string;

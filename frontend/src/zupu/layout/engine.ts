@@ -1,5 +1,6 @@
 import type { Person } from '../types';
 import { isEnglish } from '../i18n';
+import dagre from '@dagrejs/dagre';
 
 export interface FamilyUnit {
   id: string;
@@ -100,9 +101,21 @@ export function computeUnitPersonOrder(
 export function computeLayout(
   persons: Record<string, Person>,
   siblingOrder?: Record<string, string[]>,
+  layoutMode: 'tree' | 'ring' | 'dag' = 'tree',
 ): LayoutResult {
   const { width: CARD_WIDTH, height: CARD_HEIGHT } = getCardSize();
-  const personList = Object.values(persons);
+  const personList = Object.values(persons).sort((a, b) => {
+    const ga = a.generation ?? 1;
+    const gb = b.generation ?? 1;
+    if (ga !== gb) return ga - gb;
+    const ba = a.birthYear ?? 9999;
+    const bb = b.birthYear ?? 9999;
+    if (ba !== bb) return ba - bb;
+    const na = a.name ?? '';
+    const nb = b.name ?? '';
+    if (na !== nb) return na.localeCompare(nb);
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
   if (personList.length === 0) {
     return { units: new Map(), positions: new Map(), personToUnit: new Map(), rootUnitIds: [], effectiveRootIds: [], crossTreeLinks: [], crossTreeParentUnits: new Set(), minGen: 0, maxGen: 0 };
   }
@@ -110,6 +123,20 @@ export function computeLayout(
   const units = new Map<string, FamilyUnit>();
   const personToUnit = new Map<string, string>();
   const visited = new Set<string>();
+
+  function chooseUnitPrimary(ids: string[]): string {
+    return [...ids].sort((a, b) => {
+      const pa = persons[a];
+      const pb = persons[b];
+      const ha = pa && pa.parentIds.some((pid) => persons[pid]) ? 0 : 1;
+      const hb = pb && pb.parentIds.some((pid) => persons[pid]) ? 0 : 1;
+      if (ha !== hb) return ha - hb;
+      const ga = pa?.gender === 'male' ? 0 : pa?.gender === 'female' ? 1 : 2;
+      const gb = pb?.gender === 'male' ? 0 : pb?.gender === 'female' ? 1 : 2;
+      if (ga !== gb) return ga - gb;
+      return a < b ? -1 : a > b ? 1 : 0;
+    })[0];
+  }
 
   function getOrCreateUnit(personId: string): string {
     if (personToUnit.has(personId)) return personToUnit.get(personId)!;
@@ -121,7 +148,7 @@ export function computeLayout(
       if (personToUnit.has(sid)) {
         const existingUnitId = personToUnit.get(sid)!;
         const existingUnit = units.get(existingUnitId)!;
-        if (!existingUnit.spouseIds.includes(personId)) {
+        if (!existingUnit.spouseIds.includes(personId) && existingUnit.personId !== personId) {
           existingUnit.spouseIds.push(personId);
         }
         personToUnit.set(personId, existingUnitId);
@@ -129,30 +156,32 @@ export function computeLayout(
       }
     }
 
-    const unitId = personId;
-    const initialSpouseIds: string[] = [];
-    for (const sid of person.spouseIds) {
-      if (!personToUnit.has(sid) && persons[sid]) {
-        initialSpouseIds.push(sid);
-      }
-    }
+    const candidates = [
+      personId,
+      ...person.spouseIds.filter((sid) => !personToUnit.has(sid) && persons[sid]),
+    ].filter((id, idx, arr) => arr.indexOf(id) === idx);
+    const primaryId = chooseUnitPrimary(candidates);
+    const initialSpouseIds = candidates.filter((id) => id !== primaryId);
 
     const unit: FamilyUnit = {
-      id: unitId,
-      personId,
+      id: primaryId,
+      personId: primaryId,
       spouseIds: initialSpouseIds,
       childrenUnitIds: [],
       generation: 0,
-      collapsed: person.collapsed,
+      collapsed: persons[primaryId].collapsed,
     };
 
-    units.set(unitId, unit);
-    personToUnit.set(personId, unitId);
-    for (const sid of initialSpouseIds) {
-      personToUnit.set(sid, unitId);
+    units.set(primaryId, unit);
+    for (const id of candidates) {
+      personToUnit.set(id, primaryId);
     }
 
-    return unitId;
+    return primaryId;
+  }
+
+  for (const person of personList) {
+    getOrCreateUnit(person.id);
   }
 
   const childOwner = new Map<string, string>();
@@ -183,6 +212,7 @@ export function computeLayout(
       processed.add(ancestor.id);
       const unit = units.get(unitId);
       if (unit) {
+        processed.add(unit.personId);
         for (const sid of unit.spouseIds) processed.add(sid);
       }
     }
@@ -222,17 +252,34 @@ export function computeLayout(
           if (idxA !== -1) return -1;
           if (idxB !== -1) return 1;
         }
-        return (persons[a].birthYear ?? 9999) - (persons[b].birthYear ?? 9999);
+        return (persons[a].birthYear ?? 9999) - (persons[b].birthYear ?? 9999) || a.localeCompare(b);
       });
 
     for (const childId of sortedChildren) {
       const childUnitId = getOrCreateUnit(childId);
-      if (childUnitId !== unitId && !childOwner.has(childUnitId)) {
-        if (!unit.childrenUnitIds.includes(childUnitId)) {
-          unit.childrenUnitIds.push(childUnitId);
+      if (childUnitId === unitId || childOwner.has(childUnitId)) continue;
+      const childUnit = units.get(childUnitId);
+      if (!childUnit) continue;
+
+      // 若该家庭单元的主人物属于另一个父母家庭，则优先归到其血亲父母分支下，
+      // 当前单元仅通过跨树虚线关联，避免同一对夫妻在两边重复布局。
+      let primaryParentUnitId: string | null = null;
+      const primaryPerson = persons[childUnit.personId];
+      if (primaryPerson) {
+        for (const pid of primaryPerson.parentIds) {
+          const pu = personToUnit.get(pid);
+          if (pu && pu !== childUnitId) {
+            primaryParentUnitId = pu;
+            break;
+          }
         }
-        childOwner.set(childUnitId, unitId);
       }
+      if (primaryParentUnitId && primaryParentUnitId !== unitId) continue;
+
+      if (!unit.childrenUnitIds.includes(childUnitId)) {
+        unit.childrenUnitIds.push(childUnitId);
+      }
+      childOwner.set(childUnitId, unitId);
     }
 
     if (!unit.collapsed) {
@@ -680,6 +727,460 @@ export function computeLayout(
     if (childUnitId && laidOutUnits.has(childUnitId)) {
       visibleCrossTreeLinks.push(link);
     }
+  }
+
+  // 若存在两个家系通过婚姻合并（同一家庭单位的两位成员都有各自父母家庭），
+  // 使用分层重心布局，让合并的夫妻单元位于两侧家系中间，而不是挂在单侧。
+  const refineMergedFamilies = () => {
+    const laidOut = [...positions.keys()];
+    const laidSet = new Set(laidOut);
+    const parentsOf = new Map<string, string[]>();
+    const childrenOf = new Map<string, string[]>();
+    for (const uid of laidOut) {
+      parentsOf.set(uid, []);
+      childrenOf.set(uid, []);
+    }
+    for (const uid of laidOut) {
+      const unit = units.get(uid);
+      if (!unit) continue;
+      const parents = new Set<string>();
+      const children = new Set<string>();
+      for (const pid of [unit.personId, ...unit.spouseIds]) {
+        const p = persons[pid];
+        if (!p) continue;
+        for (const parId of p.parentIds) {
+          const pu = personToUnit.get(parId);
+          if (pu && pu !== uid && laidSet.has(pu)) parents.add(pu);
+        }
+        for (const cid of p.childrenIds) {
+          const cu = personToUnit.get(cid);
+          if (cu && cu !== uid && laidSet.has(cu)) children.add(cu);
+        }
+      }
+      parentsOf.set(uid, [...parents]);
+      childrenOf.set(uid, [...children]);
+    }
+    const hasMerge = laidOut.some((uid) => (parentsOf.get(uid)?.length ?? 0) > 1);
+    if (!hasMerge) return;
+
+    const rowMap = new Map<number, string[]>();
+    for (const uid of laidOut) {
+      const pos = positions.get(uid)!;
+      if (!rowMap.has(pos.y)) rowMap.set(pos.y, []);
+      rowMap.get(pos.y)!.push(uid);
+    }
+    const rows = [...rowMap.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([y, ids]) => ({
+        y,
+        ids: ids.sort((a, b) => positions.get(a)!.x - positions.get(b)!.x),
+      }));
+    const rowByUnit = new Map<string, number>();
+    rows.forEach((row, idx) => row.ids.forEach((uid) => rowByUnit.set(uid, idx)));
+
+    const centerOf = (uid: string) => {
+      const pos = positions.get(uid)!;
+      const u = units.get(uid)!;
+      return pos.x + unitWidth(u) / 2;
+    };
+    const packRow = (ids: string[]) => {
+      let cursor = 0;
+      for (const uid of ids) {
+        const u = units.get(uid)!;
+        positions.set(uid, { x: cursor, y: positions.get(uid)!.y });
+        cursor += unitWidth(u) + SIBLING_GAP;
+      }
+    };
+
+    for (const row of rows) packRow(row.ids);
+
+    for (let iter = 0; iter < 8; iter++) {
+      for (let ri = 0; ri < rows.length; ri++) {
+        const row = rows[ri];
+        const prevOrder = new Map(row.ids.map((uid, idx) => [uid, idx]));
+        const keys = new Map<string, number>();
+        for (const uid of row.ids) {
+          const parents = (parentsOf.get(uid) || []).filter(
+            (p) => (rowByUnit.get(p) ?? ri) < ri,
+          );
+          keys.set(
+            uid,
+            parents.length > 0
+              ? parents.reduce((s, p) => s + centerOf(p), 0) / parents.length
+              : centerOf(uid),
+          );
+        }
+        row.ids.sort((a, b) => {
+          const diff = keys.get(a)! - keys.get(b)!;
+          if (Math.abs(diff) > 0.01) return diff;
+          return (prevOrder.get(a) ?? 0) - (prevOrder.get(b) ?? 0);
+        });
+        packRow(row.ids);
+      }
+    }
+
+    // 在保持每行顺序与最小间距的前提下，让每个单元尽量靠近父母/子女的中心
+    for (let iter = 0; iter < 25; iter++) {
+      for (const row of rows) {
+        const ids = row.ids;
+        const n = ids.length;
+        if (n === 0) continue;
+        const offsets: number[] = [];
+        let offset = 0;
+        for (let i = 0; i < n; i++) {
+          if (i > 0) {
+            const prevU = units.get(ids[i - 1])!;
+            offset += unitWidth(prevU) + SIBLING_GAP;
+          }
+          offsets.push(offset);
+        }
+        const desired = ids.map((uid) => {
+          const neighbors = [
+            ...(parentsOf.get(uid) || []),
+            ...(childrenOf.get(uid) || []),
+          ];
+          if (neighbors.length === 0) return positions.get(uid)!.x;
+          const avgCenter =
+            neighbors.reduce((s, nid) => s + centerOf(nid), 0) / neighbors.length;
+          return avgCenter - unitWidth(units.get(uid)!) / 2;
+        });
+        const shifted = desired.map((x, i) => x - offsets[i]);
+        // isotonic regression (非递减) 保持顺序且最小间距
+        const blocks: { sum: number; count: number }[] = [];
+        for (const v of shifted) {
+          let block = { sum: v, count: 1 };
+          while (
+            blocks.length > 0 &&
+            blocks[blocks.length - 1].sum / blocks[blocks.length - 1].count >
+              block.sum / block.count
+          ) {
+            const prev = blocks.pop()!;
+            block = {
+              sum: prev.sum + block.sum,
+              count: prev.count + block.count,
+            };
+          }
+          blocks.push(block);
+        }
+        const fitted: number[] = [];
+        for (const b of blocks) {
+          const val = b.sum / b.count;
+          for (let k = 0; k < b.count; k++) fitted.push(val);
+        }
+        for (let i = 0; i < n; i++) {
+          const uid = ids[i];
+          positions.set(uid, {
+            x: fitted[i] + offsets[i],
+            y: positions.get(uid)!.y,
+          });
+        }
+      }
+    }
+
+    let minX = Infinity;
+    for (const pos of positions.values()) {
+      if (pos.x < minX) minX = pos.x;
+    }
+    if (Number.isFinite(minX) && minX !== 0) {
+      for (const pos of positions.values()) pos.x -= minX;
+    }
+  };
+
+  refineMergedFamilies();
+
+  // 环形布局：按代次分同心圆环，把每个家庭单元均匀分布在圆周上，避免层级横向拥挤
+  const applyRingLayout = () => {
+    const laidOut = [...positions.keys()];
+    if (laidOut.length === 0) return;
+    const laidSet = new Set(laidOut);
+    const oldX = new Map<string, number>();
+    for (const uid of laidOut) oldX.set(uid, positions.get(uid)!.x);
+
+    const parentsOf = new Map<string, string[]>();
+    const neighbors = new Map<string, Set<string>>();
+    for (const uid of laidOut) {
+      parentsOf.set(uid, []);
+      neighbors.set(uid, new Set());
+    }
+    for (const uid of laidOut) {
+      const unit = units.get(uid);
+      if (!unit) continue;
+      const parentSet = new Set<string>();
+      for (const pid of [unit.personId, ...unit.spouseIds]) {
+        const p = persons[pid];
+        if (!p) continue;
+        for (const parId of p.parentIds) {
+          const pu = personToUnit.get(parId);
+          if (pu && pu !== uid && laidSet.has(pu)) parentSet.add(pu);
+        }
+      }
+      const childSet = new Set<string>();
+      for (const pid of [unit.personId, ...unit.spouseIds]) {
+        const p = persons[pid];
+        if (!p) continue;
+        for (const cid of p.childrenIds) {
+          const cu = personToUnit.get(cid);
+          if (cu && cu !== uid && laidSet.has(cu)) childSet.add(cu);
+        }
+      }
+      parentsOf.set(uid, [...parentSet]);
+      for (const p of parentSet) {
+        neighbors.get(uid)!.add(p);
+        neighbors.get(p)?.add(uid);
+      }
+      for (const c of childSet) {
+        neighbors.get(uid)!.add(c);
+        neighbors.get(c)?.add(uid);
+      }
+    }
+
+    // 连通分量
+    const visitedComp = new Set<string>();
+    const components: string[][] = [];
+    for (const uid of laidOut) {
+      if (visitedComp.has(uid)) continue;
+      const comp: string[] = [];
+      const queue = [uid];
+      visitedComp.add(uid);
+      while (queue.length > 0) {
+        const cur = queue.shift()!;
+        comp.push(cur);
+        for (const nb of neighbors.get(cur) || []) {
+          if (!visitedComp.has(nb)) {
+            visitedComp.add(nb);
+            queue.push(nb);
+          }
+        }
+      }
+      components.push(comp);
+    }
+
+    const START_ANGLE = -Math.PI / 2;
+    const RING_STEP = 190;
+    const TWO_PI = Math.PI * 2;
+    const normAngle = (a: number) => ((a - START_ANGLE) % TWO_PI + TWO_PI) % TWO_PI;
+
+    const compInfo: { ids: string[]; minX: number; maxX: number }[] = [];
+    for (const comp of components) {
+      const gens = [...new Set(comp.map((uid) => units.get(uid)!.generation))].sort(
+        (a, b) => a - b,
+      );
+      const levelIndex = new Map(gens.map((g, i) => [g, i]));
+      const groups = new Map<number, string[]>();
+      for (const uid of comp) {
+        const li = levelIndex.get(units.get(uid)!.generation) ?? 0;
+        if (!groups.has(li)) groups.set(li, []);
+        groups.get(li)!.push(uid);
+      }
+      for (const ids of groups.values()) {
+        ids.sort((a, b) => (oldX.get(a) ?? 0) - (oldX.get(b) ?? 0));
+      }
+
+      const angleOf = new Map<string, number>();
+      const neededRadius = (ids: string[]) => {
+        let total = 0;
+        for (const uid of ids) {
+          total += Math.max(unitWidth(units.get(uid)!), 120) + SIBLING_GAP;
+        }
+        return (total / TWO_PI) * 1.18;
+      };
+
+      let prevR = 0;
+      const level0 = groups.get(0) || [];
+      if (level0.length === 1) {
+        const uid = level0[0];
+        const u = units.get(uid)!;
+        positions.set(uid, { x: -unitWidth(u) / 2, y: -CARD_HEIGHT / 2 });
+        angleOf.set(uid, START_ANGLE);
+        prevR = 0;
+      } else if (level0.length > 1) {
+        const n = level0.length;
+        const R = Math.max(neededRadius(level0), 90);
+        level0.forEach((uid, i) => {
+          const angle = START_ANGLE + (i * TWO_PI) / n;
+          const u = units.get(uid)!;
+          angleOf.set(uid, angle);
+          positions.set(uid, {
+            x: R * Math.cos(angle) - unitWidth(u) / 2,
+            y: R * Math.sin(angle) - CARD_HEIGHT / 2,
+          });
+        });
+        prevR = R;
+      }
+
+      const maxLevel = Math.max(...groups.keys());
+      for (let li = 1; li <= maxLevel; li++) {
+        const ids = groups.get(li) || [];
+        if (ids.length === 0) continue;
+        const pref = new Map<string, number>();
+        const hasParentAngle = new Set<string>();
+        for (const uid of ids) {
+          const parents = parentsOf.get(uid) || [];
+          let sx = 0;
+          let sy = 0;
+          let count = 0;
+          for (const p of parents) {
+            const a = angleOf.get(p);
+            if (a === undefined) continue;
+            sx += Math.cos(a);
+            sy += Math.sin(a);
+            count++;
+          }
+          if (count > 0 && Math.hypot(sx, sy) > 1e-4) {
+            pref.set(uid, Math.atan2(sy, sx));
+            hasParentAngle.add(uid);
+          } else if (count > 0) {
+            pref.set(uid, START_ANGLE);
+            hasParentAngle.add(uid);
+          } else {
+            pref.set(uid, START_ANGLE);
+          }
+        }
+        ids.sort((a, b) => {
+          const diff = normAngle(pref.get(a)!) - normAngle(pref.get(b)!);
+          if (Math.abs(diff) > 0.001) return diff;
+          return (oldX.get(a) ?? 0) - (oldX.get(b) ?? 0);
+        });
+
+        const n = ids.length;
+        const step = TWO_PI / n;
+        let offset = 0;
+        let psx = 0;
+        let psy = 0;
+        let pcount = 0;
+        for (const uid of ids) {
+          if (!hasParentAngle.has(uid)) continue;
+          const a = pref.get(uid)!;
+          psx += Math.cos(a);
+          psy += Math.sin(a);
+          pcount++;
+        }
+        if (pcount > 0 && Math.hypot(psx, psy) > 1e-4) {
+          const meanAngle = Math.atan2(psy, psx);
+          offset = meanAngle - START_ANGLE - ((n - 1) * step) / 2;
+        }
+
+        const R = Math.max(prevR + RING_STEP, neededRadius(ids));
+        ids.forEach((uid, i) => {
+          const angle = START_ANGLE + offset + i * step;
+          const u = units.get(uid)!;
+          angleOf.set(uid, angle);
+          positions.set(uid, {
+            x: R * Math.cos(angle) - unitWidth(u) / 2,
+            y: R * Math.sin(angle) - CARD_HEIGHT / 2,
+          });
+        });
+        prevR = R;
+      }
+
+      let minX = Infinity;
+      let maxX = -Infinity;
+      for (const uid of comp) {
+        const pos = positions.get(uid)!;
+        const u = units.get(uid)!;
+        if (pos.x < minX) minX = pos.x;
+        if (pos.x + unitWidth(u) > maxX) maxX = pos.x + unitWidth(u);
+      }
+      compInfo.push({ ids: comp, minX, maxX });
+    }
+
+    let cursor = 0;
+    const COMPONENT_GAP = 180;
+    for (const info of compInfo) {
+      const shift = cursor - info.minX;
+      for (const uid of info.ids) {
+        const pos = positions.get(uid)!;
+        positions.set(uid, { x: pos.x + shift, y: pos.y });
+      }
+      cursor += info.maxX - info.minX + COMPONENT_GAP;
+    }
+  };
+
+  // 类似 Cytoscape 的有向无环图布局（dagre）：家庭单元作为节点，父母到子女作为有向边
+  const applyDagLayout = () => {
+    const laidOut = [...positions.keys()];
+    if (laidOut.length === 0) return;
+    const laidSet = new Set(laidOut);
+    const g = new dagre.graphlib.Graph();
+    g.setGraph({
+      rankdir: 'TB',
+      nodesep: 46,
+      ranksep: 128,
+      marginx: 20,
+      marginy: 20,
+      ranker: 'network-simplex',
+    });
+    g.setDefaultEdgeLabel(() => ({}));
+
+    const sizeOf = new Map<string, { w: number; h: number }>();
+    for (const uid of laidOut) {
+      const unit = units.get(uid);
+      if (!unit) continue;
+      const w = unitWidth(unit);
+      sizeOf.set(uid, { w, h: CARD_HEIGHT });
+      g.setNode(uid, { width: w, height: CARD_HEIGHT });
+    }
+
+    const edgeSet = new Set<string>();
+    const addEdge = (parentUnitId: string, childUnitId: string) => {
+      if (parentUnitId === childUnitId) return;
+      if (!laidSet.has(parentUnitId) || !laidSet.has(childUnitId)) return;
+      const key = `${parentUnitId}->${childUnitId}`;
+      if (edgeSet.has(key)) return;
+      edgeSet.add(key);
+      g.setEdge(parentUnitId, childUnitId, { weight: 1, minlen: 1 });
+    };
+
+    for (const uid of laidOut) {
+      const unit = units.get(uid);
+      if (!unit) continue;
+      for (const pid of [unit.personId, ...unit.spouseIds]) {
+        const p = persons[pid];
+        if (!p) continue;
+        for (const cid of p.childrenIds) {
+          const cu = personToUnit.get(cid);
+          if (cu) addEdge(uid, cu);
+        }
+        for (const parId of p.parentIds) {
+          const pu = personToUnit.get(parId);
+          if (pu) addEdge(pu, uid);
+        }
+      }
+    }
+
+    try {
+      dagre.layout(g);
+    } catch {
+      return;
+    }
+    for (const uid of laidOut) {
+      const node = g.node(uid);
+      const size = sizeOf.get(uid);
+      if (!node || !size) continue;
+      positions.set(uid, {
+        x: node.x - size.w / 2,
+        y: node.y - size.h / 2,
+      });
+    }
+
+    let minX = Infinity;
+    let minY = Infinity;
+    for (const pos of positions.values()) {
+      if (pos.x < minX) minX = pos.x;
+      if (pos.y < minY) minY = pos.y;
+    }
+    if (Number.isFinite(minX) && Number.isFinite(minY)) {
+      for (const uid of laidOut) {
+        const pos = positions.get(uid)!;
+        positions.set(uid, { x: pos.x - minX, y: pos.y - minY });
+      }
+    }
+  };
+
+  if (layoutMode === 'ring') {
+    applyRingLayout();
+  } else if (layoutMode === 'dag') {
+    applyDagLayout();
   }
 
   let minGen = Infinity;

@@ -18,8 +18,8 @@ const zh = {
   selectRange: '范围选择',
   showRelation: '展示关系',
   clear: '清空',
-  relationHint1: '请点选第一个人物',
-  relationHint2: '已选：{name}，请点选第二个人物',
+  relationHint1: '请点选一个参照人物，查看其他人对他的称谓',
+  relationHint2: '参照人物：{name}，点击其他人可切换',
   relationNoPath: '{nameA} 与 {nameB} 之间无关系',
   relationPathFound: '{nameA} → {nameB}（经过 {count} 人），点选新人物可重新查找',
   confirmClear: '确定要清空所有数据吗？',
@@ -27,6 +27,9 @@ const zh = {
   // App.tsx toolbar extras
   treeManager: '族谱管理',
   autoArrange: '自动整理',
+  layoutDag: '图谱',
+  layoutTree: '层级',
+  switchLayout: '切换布局方式（图谱/层级）',
   help: '帮助',
   feedback: '提建议',
 
@@ -54,6 +57,7 @@ const zh = {
   generation: '第几代',
   generationValue: '第 {gen} 代',
   parents: '父母',
+  siblings: '兄弟姐妹',
   spouse: '配偶',
   children: '子女',
   edit: '编辑',
@@ -67,6 +71,8 @@ const zh = {
   mother: '母亲',
   son: '儿子',
   daughter: '女儿',
+  brother: '兄弟',
+  sister: '姐妹',
   husband: '丈夫',
   wife: '妻子',
   name: '姓名',
@@ -246,6 +252,11 @@ const zh = {
   relSisterInLaw: '妯娌',
   relBrotherInLaw: '连襟',
   relSisterInLawGeneral3: '妯娌/连襟',
+  relCoInLawFather: '亲家公',
+  relCoInLawMother: '亲家母',
+  relCoInLawGeneral: '亲家',
+  relInLaw: '姻亲',
+  relDistantRelative: '远亲',
 
   // Great-aunt/uncle-in-law and their grandchildren-in-law
   relGreatAuntHusbandMaternal: '姨姥爷',
@@ -270,6 +281,8 @@ const zh = {
 
   relNonRelative: '非亲戚',
   relRelative: '亲属',
+  selfLabel: '本人',
+  relNoRelation: '无亲属关系',
 
   // Person images
   setAvatar: '设置头像',

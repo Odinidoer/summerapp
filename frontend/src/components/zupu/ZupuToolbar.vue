@@ -7,6 +7,7 @@ import {
   addPerson,
   reset,
   autoArrange,
+  toggleLayoutMode,
   toggleRelationMode,
   toggleSelectMode,
   loadTree,
@@ -27,21 +28,8 @@ const personCount = computed(() => Object.keys(zupu.persons).length)
 const relationHint = computed(() => {
   if (!zupu.relationMode) return ''
   if (zupu.relationPickedIds.length === 0) return t('relationHint1')
-  if (zupu.relationPickedIds.length === 1) {
-    const name = zupu.persons[zupu.relationPickedIds[0]]?.name ?? ''
-    return t('relationHint2', { name })
-  }
-  if (zupu.relationPickedIds.length === 2) {
-    const nameA = zupu.persons[zupu.relationPickedIds[0]]?.name ?? ''
-    const nameB = zupu.persons[zupu.relationPickedIds[1]]?.name ?? ''
-    if (zupu.relationPath === null) return t('relationNoPath', { nameA, nameB })
-    return t('relationPathFound', {
-      nameA,
-      nameB,
-      count: zupu.relationPath.length,
-    })
-  }
-  return ''
+  const name = zupu.persons[zupu.relationPickedIds[0]]?.name ?? ''
+  return t('relationHint2', { name })
 })
 
 function handleAddRoot() {
@@ -118,6 +106,14 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
           @click="handleAutoArrange"
         >
           {{ t('autoArrange') }}
+        </button>
+        <button
+          type="button"
+          class="zupu-arrange-btn"
+          :title="t('switchLayout')"
+          @click="toggleLayoutMode"
+        >
+          {{ zupu.layoutMode === 'dag' ? t('layoutDag') : t('layoutTree') }}
         </button>
         <span v-if="zupu.currentTree" class="current-tree-label">
           {{ zupu.currentTree }}

@@ -44,6 +44,20 @@ const avatarFileRef = ref(null)
 
 const avatarUrl = computed(() => getImageUrl(person.value?.avatarImageId))
 
+const siblings = computed(() => {
+  const p = person.value
+  if (!p) return []
+  const ids = new Set()
+  for (const pid of p.parentIds || []) {
+    const parent = zupu.persons[pid]
+    if (!parent) continue
+    for (const cid of parent.childrenIds || []) {
+      if (cid !== p.id && zupu.persons[cid]) ids.add(cid)
+    }
+  }
+  return [...ids].map((id) => zupu.persons[id])
+})
+
 function formatBirthday(p) {
   if (!p) return ''
   const parts = []
@@ -399,6 +413,14 @@ watch(
             :label="t('children')"
             :current-ids="person.childrenIds"
           />
+          <div v-if="siblings.length" class="relation-editor-group">
+            <h4>{{ t('siblings') }}</h4>
+            <div v-for="s in siblings" :key="s.id" class="relation-row">
+              <span class="relation-row-name navigable" @click="selectPerson(s.id)">
+                {{ s.name }}
+              </span>
+            </div>
+          </div>
         </div>
 
         <div class="sidebar-actions">

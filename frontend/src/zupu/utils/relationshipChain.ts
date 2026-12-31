@@ -250,7 +250,8 @@ export function composeRelationshipLabel(
     }
   }
 
-  return t('relNonRelative');
+  if (pattern.includes('S')) return t('relInLaw');
+  return t('relDistantRelative');
 }
 
 type StepCode = 'U' | 'D' | 'S';
@@ -726,6 +727,13 @@ const KINSHIP_RULES: KinshipRule[] = [
     },
   },
 
+  // === Co-in-laws (亲家): DSU ===
+  {
+    match: exactMatch('DSU'),
+    emit: ({ sg }) =>
+      genderLabel(sg, 'relCoInLawFather', 'relCoInLawMother', 'relCoInLawGeneral'),
+  },
+
   // === Great-aunt/uncle-in-law (start is grandchild-in-law of end's sibling's parent): UUUDS ===
   {
     match: exactMatch('UUUDS'),
@@ -834,6 +842,51 @@ const KINSHIP_RULES: KinshipRule[] = [
     },
   },
 ];
+
+export function findShortestPath(
+  persons: Record<string, Person>,
+  startId: string,
+  endId: string,
+): string[] | null {
+  if (startId === endId) return [startId];
+  const queue: string[] = [startId];
+  const prev = new Map<string, string>();
+  prev.set(startId, '');
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    const person = persons[current];
+    if (!person) continue;
+    const neighbors = [...person.parentIds, ...person.childrenIds, ...person.spouseIds];
+    for (const nid of neighbors) {
+      if (!persons[nid] || prev.has(nid)) continue;
+      prev.set(nid, current);
+      if (nid === endId) {
+        const path: string[] = [];
+        let node = endId;
+        while (node !== '') {
+          path.push(node);
+          node = prev.get(node)!;
+        }
+        return path.reverse();
+      }
+      queue.push(nid);
+    }
+  }
+  return null;
+}
+
+/** 计算 from 相对于 to 的称谓（即 to 应该怎样称呼 from） */
+export function getKinshipLabel(
+  persons: Record<string, Person>,
+  fromId: string,
+  toId: string,
+): string {
+  if (!persons[fromId] || !persons[toId] || fromId === toId) return '';
+  const path = findShortestPath(persons, fromId, toId);
+  if (!path) return '';
+  const chain = buildChain(persons, path);
+  return composeRelationshipLabel(persons, chain, 0, chain.nodes.length - 1);
+}
 
 export function computeVisibleChain(
   persons: Record<string, Person>,

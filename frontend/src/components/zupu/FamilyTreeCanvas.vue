@@ -9,7 +9,9 @@ import {
 import PersonCard from './PersonCard.vue'
 import AddPersonDialog from './AddPersonDialog.vue'
 import FamilyIntroModal from './FamilyIntroModal.vue'
-import RelationshipChain from './RelationshipChain.vue'
+import {
+  getKinshipLabel,
+} from '../../zupu/utils/relationshipChain'
 import {
   zupu,
   canEditZupu,
@@ -50,10 +52,34 @@ let initialCenterDone = false
 let resizeObserver = null
 let lastViewportSize = null
 
-const layout = computed(() => computeLayout(zupu.persons, zupu.siblingOrder))
+const layout = computed(() =>
+  computeLayout(zupu.persons, zupu.siblingOrder, zupu.layoutMode),
+)
 
 const pathSet = computed(() => new Set(zupu.relationPath ?? []))
 const pathEndSet = computed(() => new Set(zupu.relationPickedIds ?? []))
+
+const relationTargetId = computed(() =>
+  zupu.relationMode && zupu.relationPickedIds.length === 1
+    ? zupu.relationPickedIds[0]
+    : null,
+)
+
+const relationLabels = computed(() => {
+  const map = {}
+  const targetId = relationTargetId.value
+  if (!targetId) return map
+  for (const id of Object.keys(zupu.persons)) {
+    if (!zupu.persons[id]) continue
+    if (id === targetId) {
+      map[id] = t('selfLabel')
+      continue
+    }
+    const label = getKinshipLabel(zupu.persons, id, targetId)
+    map[id] = label || t('relNoRelation')
+  }
+  return map
+})
 
 // ---------- 视口锚定与初始居中 ----------
 
@@ -123,6 +149,42 @@ function centerViewOnSelected(resetZoom = false) {
   pan.value = { x: vw / 2 - treeCenterX * z, y: vh / 2 - treeCenterY * z }
 }
 
+/** 自动缩放并居中显示整棵谱系树 */
+function fitViewToTree() {
+  const svg = svgRef.value
+  if (!svg || layout.value.positions.size === 0) return
+  const rect = svg.getBoundingClientRect()
+  if (rect.width <= 0 || rect.height <= 0) return
+  let minX = Infinity
+  let maxX = -Infinity
+  let minY = Infinity
+  let maxY = -Infinity
+  for (const [uid, p] of layout.value.positions) {
+    const unit = layout.value.units.get(uid)
+    const w = unit ? unitWidthFromUnit(unit) : CARD_WIDTH
+    if (p.x < minX) minX = p.x
+    if (p.x + w > maxX) maxX = p.x + w
+    if (p.y < minY) minY = p.y
+    if (p.y + CARD_HEIGHT > maxY) maxY = p.y + CARD_HEIGHT
+  }
+  const padX = 24
+  const padY = 32
+  const treeW = Math.max(1, maxX - minX)
+  const treeH = Math.max(1, maxY - minY)
+  const fitZoom = Math.min(
+    (rect.width - padX * 2) / treeW,
+    (rect.height - padY * 2) / treeH,
+  )
+  const nextZoom = Math.min(1, Math.max(0.2, fitZoom))
+  zoom.value = nextZoom
+  const centerX = (minX + maxX) / 2
+  const centerY = (minY + maxY) / 2
+  pan.value = {
+    x: rect.width / 2 - centerX * nextZoom,
+    y: rect.height / 2 - centerY * nextZoom,
+  }
+}
+
 watch(
   () => [zupu.hydrated, layout.value],
   async () => {
@@ -130,7 +192,7 @@ watch(
     if (layout.value.positions.size === 0) return
     await nextTick()
     if (!svgRef.value) return
-    centerViewOnSelected(false)
+    fitViewToTree()
     initialCenterDone = true
   },
   { flush: 'post' },
@@ -140,7 +202,16 @@ watch(
   () => zupu.recenterToken,
   async () => {
     await nextTick()
-    centerViewOnSelected(false)
+    fitViewToTree()
+  },
+  { flush: 'post' },
+)
+
+watch(
+  () => zupu.layoutMode,
+  async () => {
+    await nextTick()
+    fitViewToTree()
   },
   { flush: 'post' },
 )
@@ -236,7 +307,7 @@ function handleWheel(e) {
 // ---------- 鼠标与触摸交互 ----------
 
 function handleCardDragStart(personId, clientX, clientY) {
-  if (!canEditZupu.value) return
+  if (!canEditZupu.value || zupu.layoutMode === 'dag') return
   const parentUnitId = findParentUnit(personId)
   const person = zupu.persons[personId]
   const svgPos = clientToSvg(clientX, clientY)
@@ -541,6 +612,7 @@ const coupleLines = computed(() => {
 
 const treeLines = computed(() => {
   const lines = []
+  if (zupu.layoutMode === 'dag') return lines
   layout.value.units.forEach((unit) => {
     const pos = layout.value.positions.get(unit.id)
     if (!pos) return
@@ -613,6 +685,7 @@ const treeLines = computed(() => {
 
 const crossLines = computed(() => {
   const lines = []
+  if (zupu.layoutMode === 'dag') return lines
   for (const link of layout.value.crossTreeLinks) {
     const parentPos = layout.value.positions.get(link.parentUnitId)
     const parentUnit = layout.value.units.get(link.parentUnitId)
@@ -651,7 +724,7 @@ const crossLines = computed(() => {
 
 const pathLines = computed(() => {
   const path = zupu.relationPath
-  if (!path || path.length < 2) return []
+  if (!path || path.length < 2 || zupu.layoutMode === 'dag') return []
   const lines = []
   for (let i = 0; i < path.length - 1; i++) {
     const aId = path[i]
@@ -687,6 +760,57 @@ const pathLines = computed(() => {
     lines.push({ key: `path-hl-${i}`, x1: ax, y1: ay, x2: bx, y2: by })
   }
   return lines
+})
+
+const dagEdges = computed(() => {
+  if (zupu.layoutMode !== 'dag') return []
+  const edges = []
+  const seen = new Set()
+  const personsObj = zupu.persons
+  layout.value.units.forEach((unit) => {
+    const parentPos = layout.value.positions.get(unit.id)
+    if (!parentPos) return
+    const parentOrdered = computeUnitPersonOrder(
+      unit.personId,
+      unit.spouseIds,
+      personsObj,
+      zupu.spouseOrder,
+    )
+    parentOrdered.forEach((pid, pIdx) => {
+      const person = personsObj[pid]
+      if (!person) return
+      const parentX =
+        parentPos.x + pIdx * (CARD_WIDTH + COUPLE_GAP) + CARD_WIDTH / 2
+      const parentY = parentPos.y + CARD_HEIGHT
+      for (const cid of person.childrenIds) {
+        if (!personsObj[cid]) continue
+        const childUnitId = layout.value.personToUnit.get(cid)
+        if (!childUnitId || childUnitId === unit.id) continue
+        const childUnit = layout.value.units.get(childUnitId)
+        const childPos = layout.value.positions.get(childUnitId)
+        if (!childUnit || !childPos) continue
+        const key = `${pid}->${cid}`
+        if (seen.has(key)) continue
+        seen.add(key)
+        const childOrdered = computeUnitPersonOrder(
+          childUnit.personId,
+          childUnit.spouseIds,
+          personsObj,
+          zupu.spouseOrder,
+        )
+        const childIdx = Math.max(0, childOrdered.indexOf(cid))
+        const childX =
+          childPos.x + childIdx * (CARD_WIDTH + COUPLE_GAP) + CARD_WIDTH / 2
+        const childY = childPos.y
+        const ctrlY = parentY + Math.max(24, (childY - parentY) / 2)
+        edges.push({
+          key,
+          d: `M ${parentX} ${parentY} C ${parentX} ${ctrlY}, ${childX} ${ctrlY}, ${childX} ${childY}`,
+        })
+      }
+    })
+  })
+  return edges
 })
 
 const cardItems = computed(() => {
@@ -725,6 +849,10 @@ const cardItems = computed(() => {
         selectMode: zupu.selectMode,
         isSelected: selectedIdsSet.value.has(person.id),
         moveTargetMode: zupu.moveTargetMode,
+        relationLabel: relationTargetId.value
+          ? relationLabels.value[person.id] || ''
+          : '',
+        isRelationSelf: relationTargetId.value === person.id,
       })
     })
   })
@@ -814,7 +942,7 @@ function zoomOut() {
 }
 
 function resetView() {
-  centerViewOnSelected(true)
+  fitViewToTree()
 }
 
 function handleViewportResize() {
@@ -877,6 +1005,19 @@ onBeforeUnmount(() => {
       @touchmove="handleTouchMove"
       @touchend="handleTouchEnd"
     >
+      <defs>
+        <marker
+          id="zupu-arrow"
+          viewBox="0 0 10 10"
+          refX="8"
+          refY="5"
+          markerWidth="6"
+          markerHeight="6"
+          orient="auto-start-reverse"
+        >
+          <path d="M 0 0 L 10 5 L 0 10 z" class="dag-arrow-head" />
+        </marker>
+      </defs>
       <g :transform="`translate(${pan.x}, ${pan.y}) scale(${zoom})`">
         <line
           v-for="l in coupleLines"
@@ -910,6 +1051,13 @@ onBeforeUnmount(() => {
           :x2="l.x2"
           :y2="l.y2"
           class="connector-path-highlight"
+        />
+        <path
+          v-for="e in dagEdges"
+          :key="e.key"
+          :d="e.d"
+          class="connector-dag"
+          marker-end="url(#zupu-arrow)"
         />
 
         <PersonCard
@@ -981,12 +1129,6 @@ onBeforeUnmount(() => {
     />
 
     <FamilyIntroModal />
-
-    <RelationshipChain
-      v-if="zupu.relationPath && zupu.relationPath.length >= 2"
-      :persons="zupu.persons"
-      :path="zupu.relationPath"
-    />
 
     <div v-if="zupu.selectMode && zupu.selectedIds.length > 0" class="select-action-bar">
       <span class="select-count">
