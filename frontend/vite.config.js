@@ -12,6 +12,13 @@ const usePolling = process.env.VITE_USE_POLLING === '1'
 // 访问日志：请求打到容器 stdout，用 docker compose logs -f frontend 查看
 // 过滤 vite 内部模块请求（/@xxx、/src/... 等），避免一次页面加载刷出几十行
 const IGNORED_PATH = /^\/(@|src\/|node_modules\/|\.vite\/)/
+// 按 IP 稳定分配颜色（青色/黄色/紫红/绿色/蓝色/红色），同一访客永远同色
+const IP_COLORS = [36, 33, 35, 32, 34, 31]
+const ipColor = (ip) => {
+  let sum = 0
+  for (const ch of ip) sum = (sum * 31 + ch.charCodeAt(0)) >>> 0
+  return IP_COLORS[sum % IP_COLORS.length]
+}
 const accessLog = () => ({
   name: 'access-log',
   configureServer(server) {
@@ -25,10 +32,11 @@ const accessLog = () => ({
       const ip =
         (req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
         (req.socket.remoteAddress || '-').replace(/^::ffff:/, '')
+      const coloredIp = `\x1b[1;${ipColor(ip)}m${ip}\x1b[0m`
       res.on('finish', () => {
         // 容器默认 UTC，这里固定按北京时间输出，避免和宿主机日志对不上
         const time = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai', hour12: false })
-        console.log(`[access] ${time} ${ip} ${req.method} ${url} ${res.statusCode} ${Date.now() - start}ms`)
+        console.log(`[access] ${time} ${coloredIp} ${req.method} ${url} ${res.statusCode} ${Date.now() - start}ms`)
       })
       next()
     })
