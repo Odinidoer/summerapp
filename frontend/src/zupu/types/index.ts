@@ -19,6 +19,8 @@ export interface Person {
   collapsed: boolean;
   parentCollapsed?: boolean;
   bio?: string;
+  idCard?: string;
+  phone?: string;
   avatarImageId?: string;
   galleryImageIds?: string[];
   familyIntro?: string;

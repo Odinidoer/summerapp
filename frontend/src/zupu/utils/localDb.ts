@@ -21,7 +21,7 @@ function validatePerson(raw: unknown, key: string): Person {
   }
 
   const { id, name, gender, birthYear, birthDate, deathYear, deathDate, birthCalendarType, deathCalendarType, title, generation,
-          spouseIds, childrenIds, parentIds, collapsed, parentCollapsed, bio,
+          spouseIds, childrenIds, parentIds, collapsed, parentCollapsed, bio, idCard, phone,
           avatarImageId, galleryImageIds, familyIntro } = raw;
 
   if (typeof id !== 'string' || !id) {
@@ -60,6 +60,12 @@ function validatePerson(raw: unknown, key: string): Person {
   }
   if (bio !== undefined && typeof bio !== 'string') {
     throw new Error(`Invalid person "${key}": bio must be a string if provided`);
+  }
+  if (idCard !== undefined && typeof idCard !== 'string') {
+    throw new Error(`Invalid person "${key}": idCard must be a string if provided`);
+  }
+  if (phone !== undefined && typeof phone !== 'string') {
+    throw new Error(`Invalid person "${key}": phone must be a string if provided`);
   }
   if (avatarImageId !== undefined && typeof avatarImageId !== 'string') {
     throw new Error(`Invalid person "${key}": avatarImageId must be a string if provided`);
@@ -111,6 +117,8 @@ function validatePerson(raw: unknown, key: string): Person {
     ...(title !== undefined ? { title } : {}),
     ...(parentCollapsed !== undefined && typeof parentCollapsed === 'boolean' ? { parentCollapsed } : {}),
     ...(bio !== undefined ? { bio } : {}),
+    ...(idCard !== undefined ? { idCard } : {}),
+    ...(phone !== undefined ? { phone } : {}),
     ...(avatarImageId !== undefined ? { avatarImageId } : {}),
     ...(galleryImageIds !== undefined ? { galleryImageIds } : {}),
     ...(familyIntro !== undefined ? { familyIntro } : {}),

@@ -28,16 +28,85 @@ export function uuid() {
   })
 }
 
-function syncGenerationWithSpouses(persons, personId, newGeneration, visited) {
+/** 同步一个人及其配偶、所有后代的代际，保证层级连续 */
+function setUnitGeneration(persons, personId, newGeneration, visited = new Set()) {
   if (visited.has(personId)) return
-  visited.add(personId)
   const person = persons[personId]
   if (!person) return
+  visited.add(personId)
   person.generation = newGeneration
+  const children = new Set(person.childrenIds)
   for (const spouseId of person.spouseIds) {
-    if (!visited.has(spouseId) && persons[spouseId]) {
-      visited.add(spouseId)
-      persons[spouseId].generation = newGeneration
+    if (visited.has(spouseId)) continue
+    const spouse = persons[spouseId]
+    if (!spouse) continue
+    visited.add(spouseId)
+    spouse.generation = newGeneration
+    for (const cid of spouse.childrenIds) children.add(cid)
+  }
+  for (const cid of children) {
+    setUnitGeneration(persons, cid, newGeneration + 1, visited)
+  }
+}
+
+/** 按亲属关系重新推导所有人的代际 */
+function normalizeAllGenerations(persons) {
+  const visited = new Set()
+  for (const startId of Object.keys(persons)) {
+    if (visited.has(startId)) continue
+    const comp = []
+    const queue = [startId]
+    visited.add(startId)
+    while (queue.length > 0) {
+      const id = queue.shift()
+      const p = persons[id]
+      if (!p) continue
+      comp.push(id)
+      for (const nid of [...p.parentIds, ...p.childrenIds, ...p.spouseIds]) {
+        if (persons[nid] && !visited.has(nid)) {
+          visited.add(nid)
+          queue.push(nid)
+        }
+      }
+    }
+    if (comp.length === 0) continue
+
+    const roots = comp.filter((id) => persons[id].parentIds.length === 0)
+    const pool = roots.length > 0 ? roots : comp
+    pool.sort((a, b) => {
+      const pa = persons[a]
+      const pb = persons[b]
+      const ga = pa.generation ?? 1
+      const gb = pb.generation ?? 1
+      if (ga !== gb) return ga - gb
+      const ba = pa.birthYear ?? 9999
+      const bb = pb.birthYear ?? 9999
+      if (ba !== bb) return ba - bb
+      return a < b ? -1 : a > b ? 1 : 0
+    })
+    const anchor = pool[0]
+    const genMap = new Map([[anchor, 1]])
+    const walk = [anchor]
+    while (walk.length > 0) {
+      const id = walk.shift()
+      const g = genMap.get(id)
+      const p = persons[id]
+      if (!p) continue
+      const assign = (nid, ng) => {
+        if (!persons[nid] || genMap.has(nid)) return
+        genMap.set(nid, ng)
+        walk.push(nid)
+      }
+      for (const pid of p.parentIds) assign(pid, g - 1)
+      for (const cid of p.childrenIds) assign(cid, g + 1)
+      for (const sid of p.spouseIds) assign(sid, g)
+    }
+    let minGen = Infinity
+    for (const g of genMap.values()) {
+      if (g < minGen) minGen = g
+    }
+    for (const [id, g] of genMap) {
+      persons[id].generation = g - minGen + 1
     }
   }
 }
@@ -156,6 +225,7 @@ export const zupu = reactive({
   currentTree: null,
   treeNames: {},
   showTreeManager: false,
+  recenterToken: 0,
 
   relationMode: false,
   relationPickedIds: [],
@@ -355,8 +425,7 @@ export function setGeneration(personId, newGeneration) {
   if (!person) return
   const currentGen = person.generation ?? 1
   if (newGeneration === currentGen) return
-  const visited = new Set()
-  syncGenerationWithSpouses(zupu.persons, personId, newGeneration, visited)
+  setUnitGeneration(zupu.persons, personId, newGeneration)
   let minGen = Infinity
   for (const p of Object.values(zupu.persons)) {
     if (p.generation < minGen) minGen = p.generation
@@ -371,7 +440,7 @@ export function setGeneration(personId, newGeneration) {
   persist()
 }
 
-export function addRelation(fromId, relationType, newName, newGender, newBirthYear) {
+export function addRelation(fromId, relationType, newName, newGender, newBirthYear, newBirthDate, newIdCard, newPhone) {
   if (!canEdit()) return ''
   const from = zupu.persons[fromId]
   if (!from) return ''
@@ -391,6 +460,9 @@ export function addRelation(fromId, relationType, newName, newGender, newBirthYe
   }
 
   const newPerson = createPerson(newName, newGender, newBirthYear, newGen)
+  if (newBirthDate) newPerson.birthDate = newBirthDate
+  if (newIdCard) newPerson.idCard = newIdCard
+  if (newPhone) newPerson.phone = newPhone
   zupu.persons[newPerson.id] = newPerson
 
   switch (relationType) {
@@ -439,7 +511,7 @@ export function addRelationToExisting(fromId, relationType, targetId) {
         target.childrenIds = [...target.childrenIds, fromId]
         const expectedGen = fromGen - 1
         if ((target.generation ?? 1) !== expectedGen) {
-          syncGenerationWithSpouses(zupu.persons, targetId, expectedGen, new Set())
+          setUnitGeneration(zupu.persons, targetId, expectedGen)
         }
       }
       break
@@ -450,7 +522,7 @@ export function addRelationToExisting(fromId, relationType, targetId) {
         target.parentIds = [...target.parentIds, fromId]
         const expectedGen = fromGen + 1
         if ((target.generation ?? 1) !== expectedGen) {
-          syncGenerationWithSpouses(zupu.persons, targetId, expectedGen, new Set())
+          setUnitGeneration(zupu.persons, targetId, expectedGen)
         }
       }
       break
@@ -460,7 +532,7 @@ export function addRelationToExisting(fromId, relationType, targetId) {
         from.spouseIds = [...from.spouseIds, targetId]
         target.spouseIds = [...target.spouseIds, fromId]
         if ((target.generation ?? 1) !== fromGen) {
-          syncGenerationWithSpouses(zupu.persons, targetId, fromGen, new Set())
+          setUnitGeneration(zupu.persons, targetId, fromGen)
         }
       }
       break
@@ -680,7 +752,7 @@ export function movePersonsToParent(personIds, targetParentId) {
       targetParent.childrenIds = [...targetParent.childrenIds, pid]
     }
     person.parentIds = [targetParentId]
-    syncGenerationWithSpouses(zupu.persons, pid, targetGen + 1, new Set())
+    setUnitGeneration(zupu.persons, pid, targetGen + 1)
   }
   let minGen = Infinity
   for (const p of Object.values(zupu.persons)) {
@@ -701,6 +773,17 @@ export function movePersonsToParent(personIds, targetParentId) {
 
 export function setMoveTargetMode(mode) {
   zupu.moveTargetMode = mode
+}
+
+/** 自动整理：重新推导代际、清空手动排序并重新居中视图 */
+export function autoArrange() {
+  if (!canEdit()) return
+  normalizeAllGenerations(zupu.persons)
+  zupu.siblingOrder = {}
+  zupu.spouseOrder = {}
+  zupu.anchorPersonId = null
+  zupu.recenterToken = (zupu.recenterToken || 0) + 1
+  persist()
 }
 
 export function setFamilyIntroPersonId(id, editMode) {

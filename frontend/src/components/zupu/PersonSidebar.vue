@@ -4,6 +4,9 @@ import { t } from '../../zupu/i18n'
 import RelationEditor from './RelationEditor.vue'
 import CropModal from './CropModal.vue'
 import GalleryModal from './GalleryModal.vue'
+import IdCardBreakdown from './IdCardBreakdown.vue'
+import { parseIdCard, normalizeIdCard, formatIdCard } from '../../zupu/utils/idCard'
+import { normalizePhone, isValidPhone, formatPhone } from '../../zupu/utils/phone'
 import {
   zupu,
   canEditZupu,
@@ -19,6 +22,8 @@ const person = computed(() =>
 
 const editing = ref(false)
 const editName = ref('')
+const editIdCard = ref('')
+const editPhone = ref('')
 const editBirthYear = ref('')
 const editBirthMonth = ref('')
 const editBirthDay = ref('')
@@ -39,10 +44,26 @@ const avatarFileRef = ref(null)
 
 const avatarUrl = computed(() => getImageUrl(person.value?.avatarImageId))
 
+function formatBirthday(p) {
+  if (!p) return ''
+  const parts = []
+  if (p.birthYear !== undefined && p.birthYear !== null && p.birthYear !== '') {
+    parts.push(`${p.birthYear}年`)
+  }
+  if (p.birthDate) {
+    const [month, day] = String(p.birthDate).split('/')
+    if (month) parts.push(`${month}月`)
+    if (day) parts.push(`${day}日`)
+  }
+  return parts.join('')
+}
+
 function startEdit() {
   if (!person.value) return
   const p = person.value
   editName.value = p.name
+  editIdCard.value = p.idCard ?? ''
+  editPhone.value = p.phone ?? ''
   editBirthYear.value = p.birthYear?.toString() ?? ''
   const bdParts = (p.birthDate ?? '').split('/')
   editBirthMonth.value = bdParts[0] ?? ''
@@ -59,6 +80,18 @@ function startEdit() {
   editing.value = true
 }
 
+function onIdCardInput(value) {
+  editIdCard.value = value
+  const info = parseIdCard(value)
+  if (info.valid) {
+    editBirthYear.value = String(info.birthYear)
+    editBirthMonth.value = String(info.birthMonth)
+    editBirthDay.value = String(info.birthDay)
+    editGender.value = info.gender
+    editBirthCalendarType.value = 'solar'
+  }
+}
+
 function saveEdit() {
   if (!person.value) return
   const p = person.value
@@ -72,6 +105,8 @@ function saveEdit() {
       : undefined
   updatePerson(p.id, {
     name: editName.value.trim() || p.name,
+    idCard: normalizeIdCard(editIdCard.value) || undefined,
+    phone: normalizePhone(editPhone.value) || undefined,
     birthYear: editBirthYear.value ? parseInt(editBirthYear.value, 10) : undefined,
     birthDate,
     deathYear: editDeathYear.value.trim() || undefined,
@@ -152,8 +187,36 @@ watch(
           <input v-model="editTitle" :placeholder="t('titlePlaceholder')" />
         </div>
         <div class="form-group">
+          <label>{{ t('idCard') }}</label>
+          <input
+            :value="editIdCard"
+            type="text"
+            inputmode="numeric"
+            maxlength="18"
+            :placeholder="t('idCardPlaceholder')"
+            @input="onIdCardInput($event.target.value)"
+          />
+          <IdCardBreakdown :value="editIdCard" always-show />
+        </div>
+        <div class="form-group">
+          <label>{{ t('phone') }}</label>
+          <input
+            v-model="editPhone"
+            type="tel"
+            inputmode="tel"
+            maxlength="11"
+            :placeholder="t('phonePlaceholder')"
+          />
+          <div
+            v-if="editPhone.trim() && !isValidPhone(editPhone)"
+            class="phone-hint error"
+          >
+            {{ t('phoneInvalid') }}
+          </div>
+        </div>
+        <div class="form-group">
           <div class="form-group-header">
-            <label>{{ t('birthYear') }}</label>
+            <label>{{ t('birthDate') }}</label>
             <div class="calendar-toggle">
               <button
                 type="button"
@@ -281,10 +344,19 @@ watch(
             <span class="info-label">{{ t('title') }}</span>
             <span>{{ person.title }}</span>
           </div>
-          <div v-if="person.birthYear" class="info-row">
-            <span class="info-label">{{ t('birthYear') }}</span>
+          <div v-if="person.idCard" class="info-row">
+            <span class="info-label">{{ t('idCard') }}</span>
+            <span class="id-card-value">{{ formatIdCard(person.idCard) }}</span>
+          </div>
+          <IdCardBreakdown v-if="person.idCard" :value="person.idCard" />
+          <div v-if="person.phone" class="info-row">
+            <span class="info-label">{{ t('phone') }}</span>
+            <span class="phone-value">{{ formatPhone(person.phone) }}</span>
+          </div>
+          <div v-if="person.birthYear || person.birthDate" class="info-row">
+            <span class="info-label">{{ t('birthDate') }}</span>
             <span>
-              {{ person.birthYear }}{{ person.birthDate ? ` (${person.birthDate})` : '' }}{{
+              {{ formatBirthday(person) }}{{
                 person.birthCalendarType === 'lunar' ? ` ${t('lunar')}` : ''
               }}
             </span>

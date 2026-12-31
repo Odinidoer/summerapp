@@ -136,6 +136,15 @@ watch(
   { flush: 'post' },
 )
 
+watch(
+  () => zupu.recenterToken,
+  async () => {
+    await nextTick()
+    centerViewOnSelected(false)
+  },
+  { flush: 'post' },
+)
+
 // ---------- 坐标与布局辅助 ----------
 
 function clientToSvg(clientX, clientY) {

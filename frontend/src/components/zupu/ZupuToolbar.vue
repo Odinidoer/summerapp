@@ -6,6 +6,7 @@ import {
   canEditZupu,
   addPerson,
   reset,
+  autoArrange,
   toggleRelationMode,
   toggleSelectMode,
   loadTree,
@@ -54,6 +55,11 @@ async function handleReset() {
   if (!canEditZupu.value) return
   if (personCount.value > 0 && !window.confirm(t('confirmClear'))) return
   await reset()
+}
+
+function handleAutoArrange() {
+  if (!canEditZupu.value) return
+  autoArrange()
 }
 
 async function handleExport() {
@@ -105,6 +111,14 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
         </router-link>
         <h1 class="app-title">{{ t('appTitle') }}</h1>
         <span class="person-count">{{ t('personCount', { count: personCount }) }}</span>
+        <button
+          v-if="canEditZupu"
+          type="button"
+          class="zupu-arrange-btn"
+          @click="handleAutoArrange"
+        >
+          {{ t('autoArrange') }}
+        </button>
         <span v-if="zupu.currentTree" class="current-tree-label">
           {{ zupu.currentTree }}
           <button type="button" class="show-all-btn" @click="loadTree(null)">
