@@ -81,6 +81,10 @@ summer-app/
         └── style.css           # 全局样式（移动端设计）
 ```
 
+## 数据库结构
+
+使用 PostgreSQL 16，共 5 张表：`users`、`posts`、`genealogy_state`、`genealogy_images`、`login_requests`。各表字段、索引、JSONB 数据结构和常用运维命令见 [docs/database.md](docs/database.md)。
+
 ## 接口一览
 
 | 方法 | 路径 | 鉴权 | 说明 |
