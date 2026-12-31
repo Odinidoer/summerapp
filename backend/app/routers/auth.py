@@ -1,5 +1,6 @@
 """登录：仅校验用户名，生成随机确认码并通过飞书卡片（含登录 IP 与确认码）由管理员确认。"""
 
+import re
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -21,10 +22,25 @@ from ..security import (
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
+# 用户名里不允许出现 NUL 等控制字符，否则 PostgreSQL 直接报错成 500
+_INVALID_USERNAME_CHARS = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def _normalize_username(raw: str) -> str:
+    username = (raw or "").strip()
+    if not username or len(username) > 64 or _INVALID_USERNAME_CHARS.search(username):
+        raise HTTPException(status_code=400, detail="用户名格式不正确")
+    try:
+        username.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        # 非法代理对（如 JSON 里的 \ud800）同样无法写入数据库
+        raise HTTPException(status_code=400, detail="用户名格式不正确") from exc
+    return username
+
 
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
-    username = payload.username.strip()
+    username = _normalize_username(payload.username)
     user = db.query(User).filter(User.username == username).first()
     if user is None:
         raise HTTPException(status_code=401, detail="用户名不存在")
