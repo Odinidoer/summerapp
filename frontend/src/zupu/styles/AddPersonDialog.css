@@ -34,7 +34,9 @@
   }
 
   .relation-buttons {
-    grid-template-columns: repeat(3, 1fr);
+    grid-auto-flow: column;
+    grid-template-rows: repeat(2, auto);
+    grid-template-columns: repeat(4, 1fr);
     gap: 6px;
   }
 
@@ -90,7 +92,10 @@
 
 .relation-buttons {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* 两行上下对照：每列上为男性称谓、下为对应女性称谓（父/母、子/女、兄弟/姐妹、夫/妻） */
+  grid-auto-flow: column;
+  grid-template-rows: repeat(2, auto);
+  grid-template-columns: repeat(4, 1fr);
   gap: 8px;
 }
 

@@ -6,9 +6,11 @@ import {
   computeUnitPersonOrder,
   getLayoutConstants,
 } from '../../zupu/layout/engine'
+import { computeCytoGraph } from '../../zupu/layout/cytoLayout'
 import PersonCard from './PersonCard.vue'
 import AddPersonDialog from './AddPersonDialog.vue'
 import FamilyIntroModal from './FamilyIntroModal.vue'
+import { useMediaQuery } from '../../composables/useMediaQuery'
 import {
   getKinshipLabel,
 } from '../../zupu/utils/relationshipChain'
@@ -17,16 +19,27 @@ import {
   canEditZupu,
   setSiblingOrder,
   setGeneration,
-  setSelectedIds,
-  clearSelection,
-  removePersons,
-  movePersonsToParent,
-  setMoveTargetMode,
   setFamilyIntroPersonId,
+  selectPerson,
+  pickRelationNode,
 } from '../../store/zupu'
 
 const ROOTS_KEY = '__roots__'
 const { CARD_WIDTH, CARD_HEIGHT, COUPLE_GAP, V_GAP } = getLayoutConstants()
+
+// 手机竖屏时谱系图横向展开（世代从左到右），避免窄屏下代际纵向堆叠横向过宽
+const isPortraitMobile = useMediaQuery('(orientation: portrait) and (max-width: 899px)')
+const orientation = computed(() => (isPortraitMobile.value ? 'LR' : 'TB'))
+const isLR = computed(() => orientation.value === 'LR')
+// 横向布局时卡片也旋转为横版（宽高互换）
+const cardW = computed(() => (isLR.value ? CARD_HEIGHT : CARD_WIDTH))
+const cardH = computed(() => (isLR.value ? CARD_WIDTH : CARD_HEIGHT))
+const octagonPoints = computed(() => {
+  const w = cardW.value
+  const h = cardH.value
+  const c = Math.round(Math.min(w, h) * 0.24)
+  return `${c},0 ${w - c},0 ${w},${c} ${w},${h - c} ${w - c},${h} ${c},${h} 0,${h - c} 0,${c}`
+})
 
 const svgRef = ref(null)
 const addingForPersonId = ref(null)
@@ -42,10 +55,6 @@ let pinchState = null
 const touchPanStart = { x: 0, y: 0, panX: 0, panY: 0 }
 let isTouchPanning = false
 
-const rubberBand = ref(null)
-const rubberBandStart = ref(null)
-const selectedIdsSet = computed(() => new Set(zupu.selectedIds))
-
 const prevPositions = new Map()
 let skipAnchor = false
 let initialCenterDone = false
@@ -53,8 +62,70 @@ let resizeObserver = null
 let lastViewportSize = null
 
 const layout = computed(() =>
-  computeLayout(zupu.persons, zupu.siblingOrder, zupu.layoutMode),
+  computeLayout(
+    zupu.persons,
+    zupu.siblingOrder,
+    zupu.layoutMode,
+    orientation.value,
+    zupu.spouseOrder,
+  ),
 )
+
+// Cytoscape 风格关系网：节点大小按相关线条数（度数）映射
+const cytoGraph = computed(() =>
+  zupu.layoutMode === 'cyto' ? computeCytoGraph(zupu.persons) : null,
+)
+const cytoNodeMap = computed(() => {
+  const map = new Map()
+  if (cytoGraph.value) {
+    for (const node of cytoGraph.value.nodes) map.set(node.id, node)
+  }
+  return map
+})
+const cytoEdges = computed(() => {
+  const graph = cytoGraph.value
+  if (!graph) return []
+  const map = cytoNodeMap.value
+  const result = []
+  for (const e of graph.edges) {
+    const a = map.get(e.source)
+    const b = map.get(e.target)
+    if (!a || !b) continue
+    const spouse = e.sourceSpouse ? map.get(e.sourceSpouse) : null
+    const sx = spouse ? (a.x + spouse.x) / 2 : a.x
+    const sy = spouse ? (a.y + spouse.y) / 2 : a.y
+    const dx = b.x - sx
+    const dy = b.y - sy
+    const dist = Math.hypot(dx, dy) || 1
+    const ux = dx / dist
+    const uy = dy / dist
+    const padA = spouse ? 0 : a.r + 3
+    const padB = b.r + (e.kind === 'spouse' ? 3 : 9)
+    result.push({
+      key: e.key,
+      kind: e.kind,
+      x1: sx + ux * padA,
+      y1: sy + uy * padA,
+      x2: b.x - ux * padB,
+      y2: b.y - uy * padB,
+    })
+  }
+  return result
+})
+
+function cytoOctagonPoints(r) {
+  const c = Math.round(r * 2 * 0.24)
+  return `${-r + c},${-r} ${r - c},${-r} ${r},${-r + c} ${r},${r - c} ${r - c},${r} ${-r + c},${r} ${-r},${r - c} ${-r},${-r + c}`
+}
+
+function cytoNodeFont(r) {
+  return Math.max(9, Math.min(14, Math.round(r * 0.45)))
+}
+
+function onCytoNodeClick(node) {
+  if (zupu.relationMode) pickRelationNode(node.id)
+  else selectPerson(node.id)
+}
 
 const pathSet = computed(() => new Set(zupu.relationPath ?? []))
 const pathEndSet = computed(() => new Set(zupu.relationPickedIds ?? []))
@@ -110,6 +181,38 @@ watch(
   },
 )
 
+function getGraphBounds() {
+  if (cytoGraph.value) {
+    const nodes = cytoGraph.value.nodes
+    if (nodes.length === 0) return null
+    let minX = Infinity
+    let maxX = -Infinity
+    let minY = Infinity
+    let maxY = -Infinity
+    for (const n of nodes) {
+      if (n.x - n.r < minX) minX = n.x - n.r
+      if (n.x + n.r > maxX) maxX = n.x + n.r
+      if (n.y - n.r < minY) minY = n.y - n.r
+      if (n.y + n.r > maxY) maxY = n.y + n.r
+    }
+    return { minX, maxX, minY, maxY }
+  }
+  if (layout.value.positions.size === 0) return null
+  let minX = Infinity
+  let maxX = -Infinity
+  let minY = Infinity
+  let maxY = -Infinity
+  for (const [uid, p] of layout.value.positions) {
+    const unit = layout.value.units.get(uid)
+    const ext = unit ? unitExtent(unit) : { w: cardW.value, h: cardH.value }
+    if (p.x < minX) minX = p.x
+    if (p.x + ext.w > maxX) maxX = p.x + ext.w
+    if (p.y < minY) minY = p.y
+    if (p.y + ext.h > maxY) maxY = p.y + ext.h
+  }
+  return { minX, maxX, minY, maxY }
+}
+
 function centerViewOnSelected(resetZoom = false) {
   const svg = svgRef.value
   if (!svg) return
@@ -121,52 +224,43 @@ function centerViewOnSelected(resetZoom = false) {
   }
   const z = zoom.value
   const targetId = zupu.selectedPersonId
+  if (cytoGraph.value) {
+    const node = targetId ? cytoNodeMap.value.get(targetId) : null
+    if (node) {
+      pan.value = { x: vw / 2 - node.x * z, y: vh / 2 - node.y * z }
+      return
+    }
+  }
   const unitId = targetId ? layout.value.personToUnit.get(targetId) : undefined
   const pos = unitId ? layout.value.positions.get(unitId) : undefined
-  if (pos) {
+  if (pos && !cytoGraph.value) {
     const unit = unitId ? layout.value.units.get(unitId) : undefined
-    const unitW = unit ? unitWidthFromUnit(unit) : CARD_WIDTH
-    const cardCenterX = pos.x + unitW / 2
-    const cardCenterY = pos.y + CARD_HEIGHT / 2
+    let offset = { x: 0, y: 0 }
+    if (unit && targetId) {
+      const ordered = unitPersonIds(unit)
+      offset = personOffset(Math.max(0, ordered.indexOf(targetId)))
+    }
+    const cardCenterX = pos.x + offset.x + cardW.value / 2
+    const cardCenterY = pos.y + offset.y + cardH.value / 2
     pan.value = { x: vw / 2 - cardCenterX * z, y: vh / 2 - cardCenterY * z }
     return
   }
-  if (layout.value.positions.size === 0) return
-  let minX = Infinity
-  let maxX = -Infinity
-  let minY = Infinity
-  let maxY = -Infinity
-  for (const [uid, p] of layout.value.positions) {
-    const unit = layout.value.units.get(uid)
-    const w = unit ? unitWidthFromUnit(unit) : CARD_WIDTH
-    if (p.x < minX) minX = p.x
-    if (p.x + w > maxX) maxX = p.x + w
-    if (p.y < minY) minY = p.y
-    if (p.y + CARD_HEIGHT > maxY) maxY = p.y + CARD_HEIGHT
-  }
-  const treeCenterX = (minX + maxX) / 2
-  const treeCenterY = (minY + maxY) / 2
+  const bounds = getGraphBounds()
+  if (!bounds) return
+  const treeCenterX = (bounds.minX + bounds.maxX) / 2
+  const treeCenterY = (bounds.minY + bounds.maxY) / 2
   pan.value = { x: vw / 2 - treeCenterX * z, y: vh / 2 - treeCenterY * z }
 }
 
 /** 自动缩放并居中显示整棵谱系树 */
 function fitViewToTree() {
   const svg = svgRef.value
-  if (!svg || layout.value.positions.size === 0) return
+  if (!svg) return
   const rect = svg.getBoundingClientRect()
   if (rect.width <= 0 || rect.height <= 0) return
-  let minX = Infinity
-  let maxX = -Infinity
-  let minY = Infinity
-  let maxY = -Infinity
-  for (const [uid, p] of layout.value.positions) {
-    const unit = layout.value.units.get(uid)
-    const w = unit ? unitWidthFromUnit(unit) : CARD_WIDTH
-    if (p.x < minX) minX = p.x
-    if (p.x + w > maxX) maxX = p.x + w
-    if (p.y < minY) minY = p.y
-    if (p.y + CARD_HEIGHT > maxY) maxY = p.y + CARD_HEIGHT
-  }
+  const bounds = getGraphBounds()
+  if (!bounds) return
+  const { minX, maxX, minY, maxY } = bounds
   const padX = 24
   const padY = 32
   const treeW = Math.max(1, maxX - minX)
@@ -186,7 +280,7 @@ function fitViewToTree() {
 }
 
 watch(
-  () => [zupu.hydrated, layout.value],
+  () => [zupu.hydrated, layout.value, cytoGraph.value],
   async () => {
     if (initialCenterDone || !zupu.hydrated) return
     if (layout.value.positions.size === 0) return
@@ -209,6 +303,15 @@ watch(
 
 watch(
   () => zupu.layoutMode,
+  async () => {
+    await nextTick()
+    fitViewToTree()
+  },
+  { flush: 'post' },
+)
+
+watch(
+  orientation,
   async () => {
     await nextTick()
     fitViewToTree()
@@ -278,9 +381,38 @@ function getSiblingPersonIds(parentUnitId, draggedPersonId) {
   return ids
 }
 
-function unitWidthFromUnit(unit) {
-  const personCount = 1 + unit.spouseIds.length
-  return CARD_WIDTH * personCount + COUPLE_GAP * (personCount - 1)
+/** 家庭单元在当前排布方向下的物理外接尺寸（横向布局时夫妻改为上下堆叠） */
+function unitExtent(unit) {
+  const personCount = unit ? 1 + unit.spouseIds.length : 1
+  if (isLR.value) {
+    return {
+      w: cardW.value,
+      h: cardH.value * personCount + COUPLE_GAP * (personCount - 1),
+    }
+  }
+  return {
+    w: cardW.value * personCount + COUPLE_GAP * (personCount - 1),
+    h: cardH.value,
+  }
+}
+
+/** 单元内第 idx 张卡片相对单元原点的偏移 */
+function personOffset(idx) {
+  return isLR.value
+    ? { x: 0, y: idx * (cardH.value + COUPLE_GAP) }
+    : { x: idx * (cardW.value + COUPLE_GAP), y: 0 }
+}
+
+// 家庭单元内成员（主要是夫妻）的排列顺序统一由布局引擎给出（图谱模式经过距离/交叉优化）
+function unitPersonIds(unit) {
+  const custom = layout.value.cardOrders?.get(unit.id)
+  if (custom && custom.length) return custom
+  return computeUnitPersonOrder(
+    unit.personId,
+    unit.spouseIds,
+    zupu.persons,
+    zupu.spouseOrder,
+  )
 }
 
 // ---------- 滚轮缩放 ----------
@@ -313,15 +445,23 @@ function handleCardDragStart(personId, clientX, clientY) {
   const svgPos = clientToSvg(clientX, clientY)
   const unitId = layout.value.personToUnit.get(personId)
   const pos = unitId ? layout.value.positions.get(unitId) : undefined
+  const unit = unitId ? layout.value.units.get(unitId) : undefined
+  let offset = { x: 0, y: 0 }
+  if (unit) {
+    const ordered = unitPersonIds(unit)
+    offset = personOffset(Math.max(0, ordered.indexOf(personId)))
+  }
+  const originX = pos ? pos.x + offset.x : svgPos.x
+  const originY = pos ? pos.y + offset.y : svgPos.y
   dragState = {
     personId,
     parentUnitId: parentUnitId ?? '',
     startClientX: clientX,
     startClientY: clientY,
-    startSvgX: pos?.x ?? svgPos.x,
-    startSvgY: pos?.y ?? svgPos.y,
-    currentSvgX: pos?.x ?? svgPos.x,
-    currentSvgY: pos?.y ?? svgPos.y,
+    startSvgX: originX,
+    startSvgY: originY,
+    currentSvgX: originX,
+    currentSvgY: originY,
     isDragging: false,
     mode: 'undecided',
     startGeneration: person?.generation ?? 1,
@@ -331,12 +471,6 @@ function handleCardDragStart(personId, clientX, clientY) {
 function handleMouseDown(e) {
   if (e.button !== 0) return
   if (dragState) return
-  if (zupu.selectMode && !zupu.moveTargetMode) {
-    const svgPos = clientToSvg(e.clientX, e.clientY)
-    rubberBandStart.value = svgPos
-    rubberBand.value = { sx: svgPos.x, sy: svgPos.y, ex: svgPos.x, ey: svgPos.y }
-    return
-  }
   isPanning.value = true
   panStart.x = e.clientX
   panStart.y = e.clientY
@@ -345,24 +479,15 @@ function handleMouseDown(e) {
 }
 
 function handleMouseMove(e) {
-  if (rubberBandStart.value && !dragState) {
-    const svgPos = clientToSvg(e.clientX, e.clientY)
-    if (rubberBand.value) {
-      rubberBand.value = {
-        ...rubberBand.value,
-        ex: svgPos.x,
-        ey: svgPos.y,
-      }
-    }
-    return
-  }
   if (dragState) {
     const dx = e.clientX - dragState.startClientX
     const dy = e.clientY - dragState.startClientY
     const dist = Math.sqrt(dx * dx + dy * dy)
     if (!dragState.isDragging && dist > 5) {
       dragState.isDragging = true
-      if (Math.abs(dy) > Math.abs(dx)) {
+      const alongGeneration = isLR.value ? Math.abs(dx) : Math.abs(dy)
+      const alongSibling = isLR.value ? Math.abs(dy) : Math.abs(dx)
+      if (alongGeneration > alongSibling) {
         dragState.mode = 'generation-drag'
       } else {
         const parentUnitId = dragState.parentUnitId
@@ -375,8 +500,8 @@ function handleMouseMove(e) {
     }
     if (dragState.isDragging) {
       const svgPos = clientToSvg(e.clientX, e.clientY)
-      dragState.currentSvgX = svgPos.x - CARD_WIDTH / 2
-      dragState.currentSvgY = svgPos.y - CARD_HEIGHT / 2
+      dragState.currentSvgX = svgPos.x - cardW.value / 2
+      dragState.currentSvgY = svgPos.y - cardH.value / 2
       dragRender.value = { ...dragState }
     }
     return
@@ -390,19 +515,21 @@ function handleMouseMove(e) {
 
 function commitDragOrder(drag) {
   const siblingIds = getSiblingPersonIds(drag.parentUnitId, drag.personId)
-  const draggedX = drag.currentSvgX
-  const siblingXPositions = []
+  const draggedCoord = isLR.value ? drag.currentSvgY : drag.currentSvgX
+  const siblingCoords = []
   for (const sid of siblingIds) {
     if (sid === drag.personId) {
-      siblingXPositions.push({ personId: sid, x: draggedX })
+      siblingCoords.push({ personId: sid, coord: draggedCoord })
     } else {
       const unitId = layout.value.personToUnit.get(sid)
       const pos = unitId ? layout.value.positions.get(unitId) : undefined
-      if (pos) siblingXPositions.push({ personId: sid, x: pos.x })
+      if (pos) {
+        siblingCoords.push({ personId: sid, coord: isLR.value ? pos.y : pos.x })
+      }
     }
   }
-  siblingXPositions.sort((a, b) => a.x - b.x)
-  const newOrder = siblingXPositions.map((s) => s.personId)
+  siblingCoords.sort((a, b) => a.coord - b.coord)
+  const newOrder = siblingCoords.map((s) => s.personId)
   skipAnchor = true
   if (drag.parentUnitId === ROOTS_KEY) {
     setSiblingOrder(ROOTS_KEY, newOrder)
@@ -413,9 +540,11 @@ function commitDragOrder(drag) {
 }
 
 function commitGenerationDrag(drag) {
-  const rowHeight = CARD_HEIGHT + V_GAP
-  const draggedCenterY = drag.currentSvgY + CARD_HEIGHT / 2
-  const newGen = Math.round(draggedCenterY / rowHeight)
+  const stride = (isLR.value ? cardW.value : cardH.value) + V_GAP
+  const draggedCenter = isLR.value
+    ? drag.currentSvgX + cardW.value / 2
+    : drag.currentSvgY + cardH.value / 2
+  const newGen = Math.round(draggedCenter / stride)
   if (newGen !== drag.startGeneration) {
     skipAnchor = true
     setGeneration(drag.personId, newGen)
@@ -493,7 +622,9 @@ function handleTouchMove(e) {
     if (!dragState.isDragging && dist > 10) {
       dragState.isDragging = true
       isTouchPanning = false
-      if (Math.abs(dy) > Math.abs(dx)) {
+      const alongGeneration = isLR.value ? Math.abs(dx) : Math.abs(dy)
+      const alongSibling = isLR.value ? Math.abs(dy) : Math.abs(dx)
+      if (alongGeneration > alongSibling) {
         dragState.mode = 'generation-drag'
       } else {
         const parentUnitId = dragState.parentUnitId
@@ -506,8 +637,8 @@ function handleTouchMove(e) {
     }
     if (dragState.isDragging) {
       const svgPos = clientToSvg(touch.clientX, touch.clientY)
-      dragState.currentSvgX = svgPos.x - CARD_WIDTH / 2
-      dragState.currentSvgY = svgPos.y - CARD_HEIGHT / 2
+      dragState.currentSvgX = svgPos.x - cardW.value / 2
+      dragState.currentSvgY = svgPos.y - cardH.value / 2
       dragRender.value = { ...dragState }
     }
     return
@@ -536,46 +667,7 @@ function handleTouchEnd(e) {
   }
 }
 
-function finishRubberBand() {
-  if (rubberBandStart.value) {
-    const rb = rubberBand.value
-    if (rb) {
-      const dx = Math.abs(rb.ex - rb.sx)
-      const dy = Math.abs(rb.ey - rb.sy)
-      if (dx > 5 || dy > 5) {
-        const minX = Math.min(rb.sx, rb.ex)
-        const maxX = Math.max(rb.sx, rb.ex)
-        const minY = Math.min(rb.sy, rb.ey)
-        const maxY = Math.max(rb.sy, rb.ey)
-        const newIds = new Set(zupu.selectedIds)
-        layout.value.units.forEach((unit) => {
-          const pos = layout.value.positions.get(unit.id)
-          if (!pos) return
-          const orderedIds = computeUnitPersonOrder(
-            unit.personId,
-            unit.spouseIds,
-            zupu.persons,
-            zupu.spouseOrder,
-          )
-          orderedIds.forEach((pid, idx) => {
-            const px = pos.x + idx * (CARD_WIDTH + COUPLE_GAP)
-            const py = pos.y
-            if (
-              px + CARD_WIDTH >= minX &&
-              px <= maxX &&
-              py + CARD_HEIGHT >= minY &&
-              py <= maxY
-            ) {
-              newIds.add(pid)
-            }
-          })
-        })
-        setSelectedIds(Array.from(newIds))
-      }
-    }
-    rubberBandStart.value = null
-    rubberBand.value = null
-  }
+function handleGlobalMouseUp() {
   if (dragState?.isDragging) {
     if (dragState.mode === 'generation-drag') commitGenerationDrag(dragState)
     else if (dragState.mode === 'sibling-reorder') commitDragOrder(dragState)
@@ -593,17 +685,17 @@ const coupleLines = computed(() => {
     const pos = layout.value.positions.get(unit.id)
     if (!pos) return
     if (unit.spouseIds.length > 0) {
-      const orderedIds = computeUnitPersonOrder(
-        unit.personId,
-        unit.spouseIds,
-        zupu.persons,
-        zupu.spouseOrder,
-      )
+      const orderedIds = unitPersonIds(unit)
       for (let i = 0; i < orderedIds.length - 1; i++) {
-        const x1 = pos.x + (i + 1) * CARD_WIDTH + i * COUPLE_GAP
-        const y1 = pos.y + CARD_HEIGHT / 2
-        const x2 = x1 + COUPLE_GAP
-        lines.push({ key: `couple-${unit.id}-${i}`, x1, y1, x2, y2: y1 })
+        if (isLR.value) {
+          const x = pos.x + cardW.value / 2
+          const y1 = pos.y + (i + 1) * cardH.value + i * COUPLE_GAP
+          lines.push({ key: `couple-${unit.id}-${i}`, x1: x, y1, x2: x, y2: y1 + COUPLE_GAP })
+        } else {
+          const x1 = pos.x + (i + 1) * cardW.value + i * COUPLE_GAP
+          const y1 = pos.y + cardH.value / 2
+          lines.push({ key: `couple-${unit.id}-${i}`, x1, y1, x2: x1 + COUPLE_GAP, y2: y1 })
+        }
       }
     }
   })
@@ -613,14 +705,13 @@ const coupleLines = computed(() => {
 const treeLines = computed(() => {
   const lines = []
   if (zupu.layoutMode === 'dag') return lines
+  const lr = isLR.value
   layout.value.units.forEach((unit) => {
     const pos = layout.value.positions.get(unit.id)
     if (!pos) return
     if (unit.collapsed || unit.childrenUnitIds.length === 0) return
-    const uw = unitWidthFromUnit(unit)
-    const parentCenterX = pos.x + uw / 2
-    const parentBottomY = pos.y + CARD_HEIGHT
-    const midY = parentBottomY + (V_GAP + 20) / 2
+    const ext = unitExtent(unit)
+    const midOffset = (V_GAP + 20) / 2
 
     const parentPerson = zupu.persons[unit.personId]
     const parentChildrenSet = new Set()
@@ -630,18 +721,20 @@ const treeLines = computed(() => {
       if (sp) for (const cid of sp.childrenIds) parentChildrenSet.add(cid)
     }
 
-    const childXPositions = []
+    const parentCenterX = pos.x + ext.w / 2
+    const parentCenterY = pos.y + ext.h / 2
+    const parentBottomY = pos.y + cardH.value
+    const parentRightX = pos.x + cardW.value
+    const midY = parentBottomY + midOffset
+    const midX = parentRightX + midOffset
+
+    const childCoords = []
     const childLines = []
     for (const childUnitId of unit.childrenUnitIds) {
       const childPos = layout.value.positions.get(childUnitId)
       const childUnit = layout.value.units.get(childUnitId)
       if (!childPos || !childUnit) continue
-      const orderedChildIds = computeUnitPersonOrder(
-        childUnit.personId,
-        childUnit.spouseIds,
-        zupu.persons,
-        zupu.spouseOrder,
-      )
+      const orderedChildIds = unitPersonIds(childUnit)
       const matchingChildPersonIds = orderedChildIds.filter((pid) =>
         parentChildrenSet.has(pid),
       )
@@ -650,33 +743,62 @@ const treeLines = computed(() => {
       }
       for (const childPersonId of matchingChildPersonIds) {
         const childIdx = Math.max(0, orderedChildIds.indexOf(childPersonId))
-        const childCenterX =
-          childPos.x + childIdx * (CARD_WIDTH + COUPLE_GAP) + CARD_WIDTH / 2
-        childXPositions.push(childCenterX)
-        childLines.push({
-          key: `child-up-${childUnitId}-${childPersonId}`,
-          x1: childCenterX,
-          y1: midY,
-          x2: childCenterX,
-          y2: childPos.y,
-        })
+        const off = personOffset(childIdx)
+        if (lr) {
+          const childCenterY = childPos.y + off.y + cardH.value / 2
+          childCoords.push(childCenterY)
+          childLines.push({
+            key: `child-up-${childUnitId}-${childPersonId}`,
+            x1: midX,
+            y1: childCenterY,
+            x2: childPos.x,
+            y2: childCenterY,
+          })
+        } else {
+          const childCenterX = childPos.x + off.x + cardW.value / 2
+          childCoords.push(childCenterX)
+          childLines.push({
+            key: `child-up-${childUnitId}-${childPersonId}`,
+            x1: childCenterX,
+            y1: midY,
+            x2: childCenterX,
+            y2: childPos.y,
+          })
+        }
       }
     }
 
-    if (childXPositions.length > 0) {
-      lines.push({
-        key: `parent-down-${unit.id}`,
-        x1: parentCenterX,
-        y1: parentBottomY,
-        x2: parentCenterX,
-        y2: midY,
-      })
-      lines.push(...childLines)
-      const allX = [parentCenterX, ...childXPositions]
-      const minX = Math.min(...allX)
-      const maxX = Math.max(...allX)
-      if (minX !== maxX) {
-        lines.push({ key: `hline-${unit.id}`, x1: minX, y1: midY, x2: maxX, y2: midY })
+    if (childCoords.length > 0) {
+      if (lr) {
+        lines.push({
+          key: `parent-down-${unit.id}`,
+          x1: parentRightX,
+          y1: parentCenterY,
+          x2: midX,
+          y2: parentCenterY,
+        })
+        lines.push(...childLines)
+        const allY = [parentCenterY, ...childCoords]
+        const minY = Math.min(...allY)
+        const maxY = Math.max(...allY)
+        if (minY !== maxY) {
+          lines.push({ key: `hline-${unit.id}`, x1: midX, y1: minY, x2: midX, y2: maxY })
+        }
+      } else {
+        lines.push({
+          key: `parent-down-${unit.id}`,
+          x1: parentCenterX,
+          y1: parentBottomY,
+          x2: parentCenterX,
+          y2: midY,
+        })
+        lines.push(...childLines)
+        const allX = [parentCenterX, ...childCoords]
+        const minX = Math.min(...allX)
+        const maxX = Math.max(...allX)
+        if (minX !== maxX) {
+          lines.push({ key: `hline-${unit.id}`, x1: minX, y1: midY, x2: maxX, y2: midY })
+        }
       }
     }
   })
@@ -695,29 +817,35 @@ const crossLines = computed(() => {
     const childPos = layout.value.positions.get(childUnitId)
     const childUnit = layout.value.units.get(childUnitId)
     if (!childPos || !childUnit) continue
-    const parentW = unitWidthFromUnit(parentUnit)
-    const parentBottomX = parentPos.x + parentW / 2
-    const parentBottomY = parentPos.y + CARD_HEIGHT
+    const parentExt = unitExtent(parentUnit)
     const childPerson = zupu.persons[link.childPersonId]
-    let childTopX
+    let childIdx = 0
     if (childPerson) {
-      const orderedIds = computeUnitPersonOrder(
-        childUnit.personId,
-        childUnit.spouseIds,
-        zupu.persons,
-        zupu.spouseOrder,
-      )
-      const idx = Math.max(0, orderedIds.indexOf(link.childPersonId))
-      childTopX = childPos.x + idx * (CARD_WIDTH + COUPLE_GAP) + CARD_WIDTH / 2
-    } else {
-      childTopX = childPos.x + CARD_WIDTH / 2
+      const orderedIds = unitPersonIds(childUnit)
+      childIdx = Math.max(0, orderedIds.indexOf(link.childPersonId))
     }
-    const childTopY = childPos.y
-    const bendY = parentBottomY + 15
-    lines.push({
-      key: `cross-${link.parentUnitId}-${link.childPersonId}`,
-      points: `${parentBottomX},${parentBottomY} ${parentBottomX},${bendY} ${childTopX},${bendY} ${childTopX},${childTopY}`,
-    })
+    const childOff = personOffset(childIdx)
+    if (isLR.value) {
+      const parentRightX = parentPos.x + cardW.value
+      const parentCenterY = parentPos.y + parentExt.h / 2
+      const childLeftX = childPos.x
+      const childCenterY = childPos.y + childOff.y + cardH.value / 2
+      const bendX = parentRightX + 15
+      lines.push({
+        key: `cross-${link.parentUnitId}-${link.childPersonId}`,
+        points: `${parentRightX},${parentCenterY} ${bendX},${parentCenterY} ${bendX},${childCenterY} ${childLeftX},${childCenterY}`,
+      })
+    } else {
+      const parentCenterX = parentPos.x + parentExt.w / 2
+      const parentBottomY = parentPos.y + cardH.value
+      const childTopX = childPos.x + childOff.x + cardW.value / 2
+      const childTopY = childPos.y
+      const bendY = parentBottomY + 15
+      lines.push({
+        key: `cross-${link.parentUnitId}-${link.childPersonId}`,
+        points: `${parentCenterX},${parentBottomY} ${parentCenterX},${bendY} ${childTopX},${bendY} ${childTopX},${childTopY}`,
+      })
+    }
   }
   return lines
 })
@@ -737,26 +865,14 @@ const pathLines = computed(() => {
     if (!aPos || !bPos) continue
     const aUnitData = layout.value.units.get(aUnit)
     const bUnitData = layout.value.units.get(bUnit)
-    const aIdx = aUnitData
-      ? computeUnitPersonOrder(
-          aUnitData.personId,
-          aUnitData.spouseIds,
-          zupu.persons,
-          zupu.spouseOrder,
-        ).indexOf(aId)
-      : 0
-    const bIdx = bUnitData
-      ? computeUnitPersonOrder(
-          bUnitData.personId,
-          bUnitData.spouseIds,
-          zupu.persons,
-          zupu.spouseOrder,
-        ).indexOf(bId)
-      : 0
-    const ax = aPos.x + Math.max(0, aIdx) * (CARD_WIDTH + COUPLE_GAP) + CARD_WIDTH / 2
-    const ay = aPos.y + CARD_HEIGHT / 2
-    const bx = bPos.x + Math.max(0, bIdx) * (CARD_WIDTH + COUPLE_GAP) + CARD_WIDTH / 2
-    const by = bPos.y + CARD_HEIGHT / 2
+    const aIdx = aUnitData ? unitPersonIds(aUnitData).indexOf(aId) : 0
+    const bIdx = bUnitData ? unitPersonIds(bUnitData).indexOf(bId) : 0
+    const aOff = personOffset(Math.max(0, aIdx))
+    const bOff = personOffset(Math.max(0, bIdx))
+    const ax = aPos.x + aOff.x + cardW.value / 2
+    const ay = aPos.y + aOff.y + cardH.value / 2
+    const bx = bPos.x + bOff.x + cardW.value / 2
+    const by = bPos.y + bOff.y + cardH.value / 2
     lines.push({ key: `path-hl-${i}`, x1: ax, y1: ay, x2: bx, y2: by })
   }
   return lines
@@ -767,47 +883,69 @@ const dagEdges = computed(() => {
   const edges = []
   const seen = new Set()
   const personsObj = zupu.persons
-  layout.value.units.forEach((unit) => {
-    const parentPos = layout.value.positions.get(unit.id)
-    if (!parentPos) return
-    const parentOrdered = computeUnitPersonOrder(
-      unit.personId,
-      unit.spouseIds,
-      personsObj,
-      zupu.spouseOrder,
-    )
-    parentOrdered.forEach((pid, pIdx) => {
-      const person = personsObj[pid]
-      if (!person) return
-      const parentX =
-        parentPos.x + pIdx * (CARD_WIDTH + COUPLE_GAP) + CARD_WIDTH / 2
-      const parentY = parentPos.y + CARD_HEIGHT
-      for (const cid of person.childrenIds) {
-        if (!personsObj[cid]) continue
-        const childUnitId = layout.value.personToUnit.get(cid)
-        if (!childUnitId || childUnitId === unit.id) continue
-        const childUnit = layout.value.units.get(childUnitId)
-        const childPos = layout.value.positions.get(childUnitId)
-        if (!childUnit || !childPos) continue
-        const key = `${pid}->${cid}`
-        if (seen.has(key)) continue
-        seen.add(key)
-        const childOrdered = computeUnitPersonOrder(
-          childUnit.personId,
-          childUnit.spouseIds,
-          personsObj,
-          zupu.spouseOrder,
-        )
-        const childIdx = Math.max(0, childOrdered.indexOf(cid))
-        const childX =
-          childPos.x + childIdx * (CARD_WIDTH + COUPLE_GAP) + CARD_WIDTH / 2
-        const childY = childPos.y
-        const ctrlY = parentY + Math.max(24, (childY - parentY) / 2)
-        edges.push({
-          key,
-          d: `M ${parentX} ${parentY} C ${parentX} ${ctrlY}, ${childX} ${ctrlY}, ${childX} ${childY}`,
-        })
+  const lr = isLR.value
+  const w = cardW.value
+  const h = cardH.value
+
+  // 对每个子女：同一父母家庭单元的双亲只画一条线（从夫妻单元中线引出），
+  // 避免父母各自连线导致必然交叉；与布局优化的交叉计算口径一致。
+  layout.value.units.forEach((childUnit) => {
+    const childPos = layout.value.positions.get(childUnit.id)
+    if (!childPos) return
+    const childOrdered = unitPersonIds(childUnit)
+    childOrdered.forEach((cid, childIdx) => {
+      const child = personsObj[cid]
+      if (!child) return
+      const childOff = personOffset(childIdx)
+      const childAnchorX = childPos.x + childOff.x + (lr ? 0 : w / 2)
+      const childAnchorY = childPos.y + childOff.y + (lr ? h / 2 : 0)
+      const parentsByUnit = new Map()
+      for (const parId of child.parentIds) {
+        if (!personsObj[parId]) continue
+        const puId = layout.value.personToUnit.get(parId)
+        if (!puId || puId === childUnit.id) continue
+        const pu = layout.value.units.get(puId)
+        const ppos = layout.value.positions.get(puId)
+        if (!pu || !ppos) continue
+        if (!parentsByUnit.has(puId)) {
+          parentsByUnit.set(puId, { unit: pu, pos: ppos, parents: [] })
+        }
+        parentsByUnit.get(puId).parents.push(parId)
       }
+      parentsByUnit.forEach(({ unit: pu, pos: ppos, parents }) => {
+        const key = `${pu.id}->${cid}`
+        if (seen.has(key)) return
+        seen.add(key)
+        const pExt = unitExtent(pu)
+        let pAnchorX
+        let pAnchorY
+        if (parents.length >= 2) {
+          pAnchorX = ppos.x + pExt.w / 2
+          pAnchorY = ppos.y + pExt.h / 2
+        } else {
+          const pIdx = Math.max(0, unitPersonIds(pu).indexOf(parents[0]))
+          const pOff = personOffset(pIdx)
+          pAnchorX = ppos.x + pOff.x + w / 2
+          pAnchorY = ppos.y + pOff.y + h / 2
+        }
+        if (lr) {
+          const startX = ppos.x + w
+          const startY = pAnchorY
+          const ctrlX = startX + Math.max(24, (childAnchorX - startX) / 2)
+          edges.push({
+            key,
+            d: `M ${startX} ${startY} C ${ctrlX} ${startY}, ${ctrlX} ${childAnchorY}, ${childAnchorX} ${childAnchorY}`,
+          })
+        } else {
+          const startX = pAnchorX
+          const startY = ppos.y + h
+          const ctrlY = startY + Math.max(24, (childAnchorY - startY) / 2)
+          edges.push({
+            key,
+            d: `M ${startX} ${startY} C ${startX} ${ctrlY}, ${childAnchorX} ${ctrlY}, ${childAnchorX} ${childAnchorY}`,
+          })
+        }
+      })
     })
   })
   return edges
@@ -823,19 +961,16 @@ const cardItems = computed(() => {
     if (!primary) return
     const primaryHasChildren =
       unit.childrenUnitIds.length > 0 || layout.value.crossTreeParentUnits.has(unit.id)
-    const orderedIds = computeUnitPersonOrder(
-      unit.personId,
-      unit.spouseIds,
-      zupu.persons,
-      zupu.spouseOrder,
-    )
+    const orderedIds = unitPersonIds(unit)
     orderedIds.forEach((pid, idx) => {
       const person = zupu.persons[pid]
       if (!person) return
+      const off = personOffset(idx)
       items.push({
         person,
-        x: pos.x + idx * (CARD_WIDTH + COUPLE_GAP),
-        y: pos.y,
+        x: pos.x + off.x,
+        y: pos.y + off.y,
+        horizontal: isLR.value,
         isSpouse: pid !== unit.personId,
         hasChildren: primaryHasChildren,
         isCollapsed: unit.collapsed,
@@ -846,9 +981,6 @@ const cardItems = computed(() => {
         hasPath: !!showPath,
         isOnPath: showPath ? pathSet.value.has(person.id) : false,
         isPathEnd: pathEndSet.value.has(person.id),
-        selectMode: zupu.selectMode,
-        isSelected: selectedIdsSet.value.has(person.id),
-        moveTargetMode: zupu.moveTargetMode,
         relationLabel: relationTargetId.value
           ? relationLabels.value[person.id] || ''
           : '',
@@ -859,31 +991,49 @@ const cardItems = computed(() => {
   return items
 })
 
-const rubberBandRect = computed(() => {
-  const rb = rubberBand.value
-  if (!rb) return null
-  return {
-    x: Math.min(rb.sx, rb.ex),
-    y: Math.min(rb.sy, rb.ey),
-    width: Math.abs(rb.ex - rb.sx),
-    height: Math.abs(rb.ey - rb.sy),
-  }
-})
-
 const generationGuide = computed(() => {
   const drag = dragRender.value
   if (!drag?.isDragging || drag.mode !== 'generation-drag') return null
-  const rowHeight = CARD_HEIGHT + V_GAP
-  const draggedCenterY = drag.currentSvgY + CARD_HEIGHT / 2
+  if (isLR.value) {
+    const colWidth = cardW.value + V_GAP
+    const draggedCenterX = drag.currentSvgX + cardW.value / 2
+    const targetGen = Math.round(draggedCenterX / colWidth)
+    const targetX = targetGen * colWidth
+    let minY = -200
+    let maxY = 1000
+    for (const pos of layout.value.positions.values()) {
+      minY = Math.min(minY, pos.y - 50)
+      maxY = Math.max(maxY, pos.y + cardH.value + 50)
+    }
+    return {
+      targetGen,
+      x: targetX - 5,
+      y: minY,
+      width: cardW.value + 10,
+      height: maxY - minY,
+      labelX: targetX + cardW.value + 10,
+      labelY: minY + 14,
+    }
+  }
+  const rowHeight = cardH.value + V_GAP
+  const draggedCenterY = drag.currentSvgY + cardH.value / 2
   const targetGen = Math.round(draggedCenterY / rowHeight)
   const targetY = targetGen * rowHeight
   let minX = -200
   let maxX = 1000
   for (const pos of layout.value.positions.values()) {
     minX = Math.min(minX, pos.x - 50)
-    maxX = Math.max(maxX, pos.x + CARD_WIDTH + 50)
+    maxX = Math.max(maxX, pos.x + cardW.value + 50)
   }
-  return { targetGen, targetY, minX, width: maxX - minX }
+  return {
+    targetGen,
+    x: minX,
+    y: targetY - 5,
+    width: maxX - minX,
+    height: cardH.value + 10,
+    labelX: minX + 8,
+    labelY: targetY + cardH.value / 2 + 4,
+  }
 })
 
 const dragGhost = computed(() => {
@@ -891,26 +1041,27 @@ const dragGhost = computed(() => {
   if (!drag?.isDragging) return null
   const person = zupu.persons[drag.personId]
   if (!person) return null
+  const chars = [...person.name]
+  const glyphs = chars.map((char, i) =>
+    isLR.value
+      ? {
+          char,
+          x: cardW.value / 2 + (i - (chars.length - 1) / 2) * 16,
+          y: cardH.value / 2 + 5,
+        }
+      : { char, x: cardW.value / 2, y: 16 + i * 17 },
+  )
   return {
     person,
-    chars: [...person.name],
+    chars,
+    glyphs,
     genderClass:
       person.gender === 'male' ? 'male' : person.gender === 'female' ? 'female' : '',
   }
 })
 
-function onMoveTargetPick(targetId) {
-  movePersonsToParent(zupu.selectedIds, targetId)
-}
-
 function onShowFamilyIntro(id) {
   setFamilyIntroPersonId(id)
-}
-
-function deleteSelected() {
-  if (window.confirm(t('confirmDeleteMultiple', { count: zupu.selectedIds.length }))) {
-    removePersons(zupu.selectedIds)
-  }
 }
 
 function zoomIn() {
@@ -964,7 +1115,7 @@ function handleViewportResize() {
 
 onMounted(() => {
   svgRef.value?.addEventListener('wheel', handleWheel, { passive: false })
-  window.addEventListener('mouseup', finishRubberBand)
+  window.addEventListener('mouseup', handleGlobalMouseUp)
   if (typeof ResizeObserver !== 'undefined' && svgRef.value) {
     resizeObserver = new ResizeObserver(handleViewportResize)
     resizeObserver.observe(svgRef.value)
@@ -975,7 +1126,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   svgRef.value?.removeEventListener('wheel', handleWheel)
-  window.removeEventListener('mouseup', finishRubberBand)
+  window.removeEventListener('mouseup', handleGlobalMouseUp)
   window.removeEventListener('resize', handleViewportResize)
   resizeObserver?.disconnect()
   resizeObserver = null
@@ -985,10 +1136,10 @@ onBeforeUnmount(() => {
 <template>
   <div class="family-tree-container">
     <div
-      v-if="zupu.hydrated && Object.keys(zupu.persons).length === 0 && !zupu.showTreeManager"
+      v-if="zupu.hydrated && Object.keys(zupu.persons).length === 0"
       class="family-tree-empty-hint"
     >
-      暂无族谱数据{{ canEditZupu ? '，点击「族谱管理」创建或加载样例' : '' }}
+      暂无族谱数据{{ canEditZupu ? '，点击「+ 新建人物」添加' : '' }}
     </div>
 
     <svg
@@ -996,7 +1147,6 @@ onBeforeUnmount(() => {
       class="family-tree-svg"
       :class="{
         'is-dragging': dragRender?.isDragging,
-        'select-mode': zupu.selectMode,
       }"
       @mousedown="handleMouseDown"
       @mousemove="handleMouseMove"
@@ -1019,6 +1169,7 @@ onBeforeUnmount(() => {
         </marker>
       </defs>
       <g :transform="`translate(${pan.x}, ${pan.y}) scale(${zoom})`">
+        <g v-if="!cytoGraph">
         <line
           v-for="l in coupleLines"
           :key="l.key"
@@ -1066,30 +1217,20 @@ onBeforeUnmount(() => {
           v-bind="item"
           @add-relation="addingForPersonId = $event"
           @drag-start="handleCardDragStart"
-          @move-target-pick="onMoveTargetPick"
           @show-family-intro="onShowFamilyIntro"
-        />
-
-        <rect
-          v-if="rubberBandRect"
-          :x="rubberBandRect.x"
-          :y="rubberBandRect.y"
-          :width="rubberBandRect.width"
-          :height="rubberBandRect.height"
-          class="rubber-band-rect"
         />
 
         <g v-if="generationGuide" class="generation-guide">
           <rect
-            :x="generationGuide.minX"
-            :y="generationGuide.targetY - 5"
+            :x="generationGuide.x"
+            :y="generationGuide.y"
             :width="generationGuide.width"
-            :height="CARD_HEIGHT + 10"
+            :height="generationGuide.height"
             rx="4"
           />
           <text
-            :x="generationGuide.minX + 8"
-            :y="generationGuide.targetY + CARD_HEIGHT / 2 + 4"
+            :x="generationGuide.labelX"
+            :y="generationGuide.labelY"
             class="generation-guide-label"
           >
             {{ t('generationGuide', { gen: generationGuide.targetGen }) }}
@@ -1104,28 +1245,93 @@ onBeforeUnmount(() => {
         >
           <ellipse
             v-if="dragGhost.genderClass === 'male'"
-            :cx="CARD_WIDTH / 2"
-            :cy="CARD_HEIGHT / 2"
-            :rx="CARD_WIDTH / 2"
-            :ry="CARD_HEIGHT / 2"
+            :cx="cardW / 2"
+            :cy="cardH / 2"
+            :rx="cardW / 2"
+            :ry="cardH / 2"
+            class="card-bg"
+          />
+          <polygon
+            v-else-if="dragGhost.genderClass === 'female'"
+            :points="octagonPoints"
             class="card-bg"
           />
           <rect
             v-else
-            :width="CARD_WIDTH"
-            :height="CARD_HEIGHT"
-            :rx="dragGhost.genderClass === 'female' ? 0 : 8"
-            :ry="dragGhost.genderClass === 'female' ? 0 : 8"
+            :width="cardW"
+            :height="cardH"
+            rx="8"
+            ry="8"
             class="card-bg"
           />
           <text
-            v-for="(char, i) in dragGhost.chars"
+            v-for="(glyph, i) in dragGhost.glyphs"
             :key="i"
-            :x="CARD_WIDTH / 2"
-            :y="16 + i * 17"
+            :x="glyph.x"
+            :y="glyph.y"
             text-anchor="middle"
             class="card-name"
-          >{{ char }}</text>
+          >{{ glyph.char }}</text>
+        </g>
+        </g>
+
+        <g v-else class="cyto-graph">
+          <line
+            v-for="e in cytoEdges"
+            :key="e.key"
+            :x1="e.x1"
+            :y1="e.y1"
+            :x2="e.x2"
+            :y2="e.y2"
+            class="cyto-edge"
+            :class="e.kind"
+            :marker-end="e.kind === 'parent' ? 'url(#zupu-arrow)' : undefined"
+          />
+          <g
+            v-for="node in cytoGraph.nodes"
+            :key="node.id"
+            class="cyto-node person-card"
+            :class="[
+              node.person.gender === 'male'
+                ? 'male'
+                : node.person.gender === 'female'
+                  ? 'female'
+                  : '',
+              {
+                selected: zupu.selectedPersonId === node.id,
+              },
+            ]"
+            :transform="`translate(${node.x}, ${node.y})`"
+            @click.stop="onCytoNodeClick(node)"
+          >
+            <title>{{ node.person.name }}（{{ node.degree }} 条关系线）</title>
+            <circle
+              v-if="node.person.gender === 'male'"
+              :r="node.r"
+              class="card-bg"
+            />
+            <polygon
+              v-else-if="node.person.gender === 'female'"
+              :points="cytoOctagonPoints(node.r)"
+              class="card-bg"
+            />
+            <rect
+              v-else
+              :x="-node.r"
+              :y="-node.r"
+              :width="node.r * 2"
+              :height="node.r * 2"
+              :rx="node.r * 0.3"
+              :ry="node.r * 0.3"
+              class="card-bg"
+            />
+            <text
+              y="4"
+              text-anchor="middle"
+              class="card-name cyto-node-name"
+              :style="{ fontSize: cytoNodeFont(node.r) + 'px' }"
+            >{{ node.person.name }}</text>
+          </g>
         </g>
       </g>
     </svg>
@@ -1144,28 +1350,5 @@ onBeforeUnmount(() => {
     />
 
     <FamilyIntroModal />
-
-    <div v-if="zupu.selectMode && zupu.selectedIds.length > 0" class="select-action-bar">
-      <span class="select-count">
-        {{ t('selectedCount', { count: zupu.selectedIds.length }) }}
-      </span>
-      <button class="select-action-btn danger" @click="deleteSelected">
-        {{ t('delete') }}
-      </button>
-      <button
-        class="select-action-btn primary"
-        :disabled="zupu.moveTargetMode"
-        @click="setMoveTargetMode(true)"
-      >
-        {{ zupu.moveTargetMode ? t('clickTarget') : t('moveTo') }}
-      </button>
-      <button class="select-action-btn" @click="clearSelection">
-        {{ t('deselect') }}
-      </button>
-    </div>
-
-    <div v-if="zupu.moveTargetMode" class="select-hint-bar">
-      {{ t('clickTargetHint') }}
-    </div>
   </div>
 </template>

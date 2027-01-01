@@ -7,13 +7,9 @@ import {
   addPerson,
   reset,
   autoArrange,
-  toggleLayoutMode,
+  setLayoutMode,
   toggleRelationMode,
-  toggleSelectMode,
-  loadTree,
-  setShowTreeManager,
 } from '../../store/zupu'
-import { exportZupuData, importZupuFile } from '../../store/zupuDataIO'
 
 const emit = defineEmits(['open-help'])
 
@@ -21,7 +17,6 @@ const showNewPerson = ref(false)
 const newName = ref('')
 const newGender = ref('male')
 const moreOpen = ref(false)
-const importInputRef = ref(null)
 
 const personCount = computed(() => Object.keys(zupu.persons).length)
 
@@ -50,38 +45,6 @@ function handleAutoArrange() {
   autoArrange()
 }
 
-async function handleExport() {
-  try {
-    await exportZupuData()
-  } catch (e) {
-    alert(e.message || '导出失败')
-  }
-}
-
-function handleImport() {
-  if (!canEditZupu.value) return
-  if (!window.confirm('导入将覆盖当前所有数据，确定继续吗？')) return
-  importInputRef.value?.click()
-}
-
-async function handleFileChange(e) {
-  const file = e.target.files?.[0]
-  if (!file) return
-  try {
-    const data = await importZupuFile(file)
-    alert(`导入成功，共 ${Object.keys(data.persons).length} 人`)
-  } catch (err) {
-    alert(err?.message ? `导入失败：${err.message}` : '导入失败：文件格式不正确')
-  } finally {
-    if (importInputRef.value) importInputRef.value.value = ''
-  }
-}
-
-function openTreeManager() {
-  setShowTreeManager(true)
-  moreOpen.value = false
-}
-
 function onResize() {
   if (window.innerWidth > 640) moreOpen.value = false
 }
@@ -107,20 +70,32 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
         >
           {{ t('autoArrange') }}
         </button>
-        <button
-          type="button"
-          class="zupu-arrange-btn"
-          :title="t('switchLayout')"
-          @click="toggleLayoutMode"
-        >
-          {{ zupu.layoutMode === 'dag' ? t('layoutDag') : t('layoutTree') }}
-        </button>
-        <span v-if="zupu.currentTree" class="current-tree-label">
-          {{ zupu.currentTree }}
-          <button type="button" class="show-all-btn" @click="loadTree(null)">
-            {{ t('showAll') }}
+        <div class="layout-switch" role="group" :aria-label="t('switchLayout')">
+          <button
+            type="button"
+            class="layout-switch-btn"
+            :class="{ active: zupu.layoutMode === 'dag' }"
+            @click="setLayoutMode('dag')"
+          >
+            {{ t('layoutDag') }}
           </button>
-        </span>
+          <button
+            type="button"
+            class="layout-switch-btn"
+            :class="{ active: zupu.layoutMode === 'tree' }"
+            @click="setLayoutMode('tree')"
+          >
+            {{ t('layoutTree') }}
+          </button>
+          <button
+            type="button"
+            class="layout-switch-btn"
+            :class="{ active: zupu.layoutMode === 'cyto' }"
+            @click="setLayoutMode('cyto')"
+          >
+            {{ t('layoutCyto') }}
+          </button>
+        </div>
         <span v-if="zupu.relationMode" class="relation-hint">{{ relationHint }}</span>
         <span v-if="canEditZupu && zupu.saving" class="save-status">保存中…</span>
         <span
@@ -135,18 +110,6 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
         <template v-if="zupu.relationMode">
           <button class="toolbar-btn active" @click="toggleRelationMode">
             {{ t('exitRelationView') }}
-          </button>
-        </template>
-        <template v-else-if="zupu.selectMode">
-          <span class="select-mode-hint">
-            {{
-              zupu.selectedIds.length > 0
-                ? t('selectModeHintCount', { count: zupu.selectedIds.length })
-                : t('selectModeHintZero')
-            }}
-          </span>
-          <button class="toolbar-btn active" @click="toggleSelectMode">
-            {{ t('exitSelectMode') }}
           </button>
         </template>
         <template v-else-if="showNewPerson">
@@ -177,13 +140,6 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
           >
             {{ t('addPerson') }}
           </button>
-          <button
-            v-if="canEditZupu"
-            class="toolbar-btn"
-            @click="toggleSelectMode"
-          >
-            {{ t('selectRange') }}
-          </button>
           <button class="toolbar-btn" @click="toggleRelationMode">
             {{ t('showRelation') }}
           </button>
@@ -209,22 +165,6 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 
     <div class="toolbar-extras-wrapper">
       <div class="toolbar-extras">
-        <button type="button" class="toolbar-btn" @click="openTreeManager">
-          {{ t('treeManager') }}
-        </button>
-        <div class="data-manager">
-          <button type="button" class="data-mgr-btn" @click="handleExport">
-            {{ t('exportData') }}
-          </button>
-          <button
-            v-if="canEditZupu"
-            type="button"
-            class="data-mgr-btn"
-            @click="handleImport"
-          >
-            {{ t('importData') }}
-          </button>
-        </div>
         <button
           type="button"
           class="toolbar-btn help-btn"
@@ -235,35 +175,9 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
       </div>
     </div>
 
-    <input
-      ref="importInputRef"
-      type="file"
-      accept=".json,.zip"
-      style="display: none"
-      @change="handleFileChange"
-    />
-
     <Teleport v-if="moreOpen" to=".zupu-app">
       <div class="more-menu-backdrop" @click="moreOpen = false" />
       <div class="more-menu open mobile-floating">
-        <button type="button" class="more-menu-item" @click="openTreeManager">
-          <span class="more-menu-icon">📋</span> {{ t('treeManager') }}
-        </button>
-        <button
-          type="button"
-          class="more-menu-item"
-          @click="handleExport(); moreOpen = false"
-        >
-          <span class="more-menu-icon">📤</span> {{ t('exportData') }}
-        </button>
-        <button
-          v-if="canEditZupu"
-          type="button"
-          class="more-menu-item"
-          @click="handleImport(); moreOpen = false"
-        >
-          <span class="more-menu-icon">📥</span> {{ t('importData') }}
-        </button>
         <button
           type="button"
           class="more-menu-item"

@@ -4,18 +4,13 @@ const zh = {
 
   // Toolbar
   personCount: '{count} 人',
-  showAll: '显示全部',
   exitRelationView: '退出关系查看',
-  selectModeHintZero: '点击或框选卡片',
-  selectModeHintCount: '已选 {count} 人',
-  exitSelectMode: '退出范围选择',
   namePlaceholder: '姓名',
   male: '男',
   female: '女',
   add: '添加',
   cancel: '取消',
   addPerson: '+ 新建人物',
-  selectRange: '范围选择',
   showRelation: '展示关系',
   clear: '清空',
   relationHint1: '请点选一个参照人物，查看其他人对他的称谓',
@@ -25,11 +20,11 @@ const zh = {
   confirmClear: '确定要清空所有数据吗？',
 
   // App.tsx toolbar extras
-  treeManager: '族谱管理',
   autoArrange: '自动整理',
   layoutDag: '图谱',
   layoutTree: '层级',
-  switchLayout: '切换布局方式（图谱/层级）',
+  layoutCyto: '关系网',
+  switchLayout: '切换布局方式（图谱/层级/关系网）',
   help: '帮助',
   feedback: '提建议',
 
@@ -95,44 +90,18 @@ const zh = {
   searchExistingPlaceholder: '搜索已有人物…',
   noMatchingPerson: '没有匹配的人物',
 
-  // DataManager
-  exportData: '导出数据',
-  importData: '导入数据',
-
   // HelpGuide
   helpTitle: '使用帮助',
-  helpTreeManagerTitle: '族谱管理',
-  helpTreeManagerContent: '点击「族谱管理」按钮打开管理面板。可以新建族谱并为其命名，在管理面板中还可以通过姓名搜索族谱中的人物。首次进入时会自动弹出管理面板。',
   helpAddPersonTitle: '新建人物',
   helpAddPersonContent: '点击右上角「+ 新建人物」按钮，输入姓名和性别后添加第一个人物。',
   helpAddRelationTitle: '添加关系',
   helpAddRelationContent: '选中一个人物后，在右侧面板点击「添加关系」，可以添加父母、子女或配偶。',
   helpEditInfoTitle: '编辑信息',
   helpEditInfoContent: '选中人物后，可在右侧面板编辑姓名、性别、生日、身份证号、手机号、去世年份、称号和简介。',
-  helpSelectTitle: '范围选择',
-  helpSelectContent: '点击「范围选择」按钮进入选择模式。在此模式下，可以逐个点选人物卡片，也可以在画布上拖动进行框选。选中多人后，底部会出现操作栏，支持批量删除或将选中人物移动到新的父节点下。',
   helpRelationChainTitle: '查看关系链',
   helpRelationChainContent: '点击「展示关系」按钮，然后依次点选两个人物，可以查看他们之间的亲属关系。',
   helpDataSafetyTitle: '数据安全',
-  helpDataSafetyContent: '族谱数据保存在服务器数据库中，登录管理员账号后可编辑和上传图片，访客只能查看。建议定期导出数据进行备份。',
-  helpImportExportTitle: '导入导出',
-  helpImportExportContent: '使用工具栏中的导出/导入按钮，可以将族谱数据与图片打包为ZIP文件备份，或从备份文件恢复数据。导入数据时会覆盖当前所有数据，并自动显示全部族谱。',
-
-  // TreeManager
-  treeManagerTitle: '族谱管理',
-  close: '关闭',
-  searchPlaceholder: '输入姓名搜索族谱…',
-  showAllTrees: '显示全部族谱（当前筛选：{name}）',
-  existingTrees: '已有族谱',
-  deleteTreeTitle: '删除族谱',
-  confirmDeleteTree: '确定删除族谱「{name}」吗？此操作不可撤销。',
-  load: '加载',
-  createTree: '新建族谱',
-  newTreeHint: '指定一个人物作为起点，并为族谱命名',
-  treeName: '族谱名称',
-  treeNamePlaceholder: '例如：王氏家族',
-  corePerson: '核心人物',
-  createTreeBtn: '创建族谱',
+  helpDataSafetyContent: '族谱数据保存在服务器数据库中，登录管理员账号后可编辑和上传图片，访客只能查看。',
 
   // RelationEditor
   searchNamePlaceholder: '输入姓名搜索...',
@@ -145,14 +114,6 @@ const zh = {
   expandAll: '展开全部',
   collapseMiddle: '折叠中间',
   collapseAll: '折叠全部',
-
-  // FamilyTree action bar
-  selectedCount: '已选择 {count} 人',
-  confirmDeleteMultiple: '确定要删除 {count} 人吗？',
-  moveTo: '移动到…',
-  clickTarget: '请点击目标人物…',
-  deselect: '取消选择',
-  clickTargetHint: '点击目标人物，所选人员将成为其子女',
 
   // Generation guide
   generationGuide: '第 {gen} 代',

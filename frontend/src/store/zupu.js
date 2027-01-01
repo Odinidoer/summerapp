@@ -168,72 +168,6 @@ function bfsShortestPath(persons, startId, endId) {
   return null
 }
 
-function deriveTreeList(persons, treeNames) {
-  const visited = new Set()
-  const components = []
-
-  for (const startId of Object.keys(persons)) {
-    if (visited.has(startId)) continue
-    const queue = [startId]
-    const members = []
-    while (queue.length > 0) {
-      const cur = queue.shift()
-      if (visited.has(cur)) continue
-      visited.add(cur)
-      const p = persons[cur]
-      if (!p) continue
-      members.push(cur)
-      for (const id of p.parentIds) if (!visited.has(id)) queue.push(id)
-      for (const id of p.childrenIds) if (!visited.has(id)) queue.push(id)
-      for (const id of p.spouseIds) if (!visited.has(id)) queue.push(id)
-    }
-
-    let rootName = null
-    for (const id of members) {
-      const p = persons[id]
-      if (p && p.parentIds.length === 0) {
-        rootName = p.name
-        break
-      }
-    }
-    if (!rootName && members.length > 0) {
-      rootName = persons[members[0]]?.name ?? null
-    }
-    if (rootName) {
-      components.push({ rootName, count: members.length })
-    }
-  }
-
-  return components.map((c) => ({
-    name: treeNames[c.rootName] ?? c.rootName,
-    id: c.rootName,
-    count: c.count,
-  }))
-}
-
-function findComponentByRootName(persons, rootName) {
-  for (const startId of Object.keys(persons)) {
-    const visited = new Set()
-    const queue = [startId]
-    const members = []
-    let foundRoot = null
-    while (queue.length > 0) {
-      const cur = queue.shift()
-      if (visited.has(cur)) continue
-      visited.add(cur)
-      const p = persons[cur]
-      if (!p) continue
-      members.push(cur)
-      if (!foundRoot && p.parentIds.length === 0) foundRoot = p.name
-      for (const id of p.parentIds) if (!visited.has(id)) queue.push(id)
-      for (const id of p.childrenIds) if (!visited.has(id)) queue.push(id)
-      for (const id of p.spouseIds) if (!visited.has(id)) queue.push(id)
-    }
-    if (foundRoot === rootName) return members
-  }
-  return []
-}
-
 export const zupu = reactive({
   loaded: false,
   loading: false,
@@ -250,28 +184,14 @@ export const zupu = reactive({
   spouseOrder: {},
   anchorPersonId: null,
 
-  availableTrees: [],
-  currentTree: null,
-  treeNames: {},
-  showTreeManager: false,
   recenterToken: 0,
-  layoutMode: (() => {
-    try {
-      const saved = localStorage.getItem('zupu_layout_mode')
-      if (saved === 'tree' || saved === 'dag' || saved === 'ring') return saved
-    } catch {
-      // ignore
-    }
-    return 'dag'
-  })(),
+  // 优先使用「图谱」（DAG）布局；「层级」仅在用户手动切换时临时生效，不跨刷新记忆
+  layoutMode: 'dag',
 
   relationMode: false,
   relationPickedIds: [],
   relationPath: null,
 
-  selectMode: false,
-  selectedIds: [],
-  moveTargetMode: false,
   familyIntroPersonId: null,
   familyIntroEditMode: false,
 
@@ -284,8 +204,6 @@ export function snapshot() {
     siblingOrder: zupu.siblingOrder,
     spouseOrder: zupu.spouseOrder,
     selectedPersonId: zupu.selectedPersonId,
-    currentTree: zupu.currentTree,
-    treeNames: zupu.treeNames,
   }
 }
 
@@ -380,8 +298,6 @@ export async function loadGenealogy() {
         siblingOrder: {},
         spouseOrder: {},
         selectedPersonId: null,
-        currentTree: null,
-        treeNames: {},
       }
     }
     zupu.persons = data.persons
@@ -389,16 +305,12 @@ export async function loadGenealogy() {
     zupu.spouseOrder = data.spouseOrder
     zupu.selectedPersonId = data.selectedPersonId
     zupu.sidebarOpen = false
-    zupu.currentTree = data.currentTree
-    zupu.treeNames = data.treeNames
     const gensChanged = normalizeAllGenerations(zupu.persons)
     const images = {}
     for (const img of res?.images || []) {
       images[img.id] = img
     }
     zupu.images = images
-    zupu.availableTrees = deriveTreeList(data.persons, data.treeNames)
-    zupu.showTreeManager = Object.keys(data.persons).length === 0
     zupu.hydrated = true
     zupu.loaded = true
     if (gensChanged) persist()
@@ -690,9 +602,6 @@ function resetInteractionState() {
   zupu.relationMode = false
   zupu.relationPickedIds = []
   zupu.relationPath = null
-  zupu.selectMode = false
-  zupu.selectedIds = []
-  zupu.moveTargetMode = false
   zupu.familyIntroPersonId = null
   zupu.familyIntroEditMode = false
   zupu.anchorPersonId = null
@@ -715,10 +624,6 @@ export async function reset() {
   zupu.selectedPersonId = null
   zupu.siblingOrder = {}
   zupu.spouseOrder = {}
-  zupu.currentTree = null
-  zupu.treeNames = {}
-  zupu.availableTrees = []
-  zupu.showTreeManager = false
   zupu.images = {}
   resetInteractionState()
 }
@@ -735,95 +640,6 @@ export function pickRelationNode(id) {
   zupu.relationPath = null
 }
 
-export function toggleSelectMode() {
-  zupu.selectMode = !zupu.selectMode
-  zupu.selectedIds = []
-  zupu.moveTargetMode = false
-  if (!zupu.selectMode) {
-    zupu.relationMode = false
-    zupu.relationPickedIds = []
-    zupu.relationPath = null
-  }
-}
-
-export function toggleSelectPerson(id) {
-  if (!zupu.selectMode) return
-  const idx = zupu.selectedIds.indexOf(id)
-  zupu.selectedIds =
-    idx >= 0 ? zupu.selectedIds.filter((sid) => sid !== id) : [...zupu.selectedIds, id]
-}
-
-export function setSelectedIds(ids) {
-  zupu.selectedIds = ids
-}
-
-export function clearSelection() {
-  zupu.selectedIds = []
-  zupu.moveTargetMode = false
-}
-
-export function removePersons(ids) {
-  if (!canEdit()) return
-  const idSet = new Set(ids)
-  for (const id of ids) {
-    const person = zupu.persons[id]
-    if (!person) continue
-    for (const spouseId of person.spouseIds) {
-      const spouse = zupu.persons[spouseId]
-      if (spouse) spouse.spouseIds = spouse.spouseIds.filter((s) => s !== id)
-    }
-    for (const childId of person.childrenIds) {
-      const child = zupu.persons[childId]
-      if (child) child.parentIds = child.parentIds.filter((p) => p !== id)
-    }
-    for (const parentId of person.parentIds) {
-      const parent = zupu.persons[parentId]
-      if (parent) parent.childrenIds = parent.childrenIds.filter((c) => c !== id)
-    }
-    delete zupu.persons[id]
-    deleteImagesForPerson(id)
-  }
-  if (idSet.has(zupu.selectedPersonId)) {
-    zupu.selectedPersonId = null
-    zupu.sidebarOpen = false
-  }
-  zupu.selectedIds = []
-  zupu.selectMode = false
-  zupu.moveTargetMode = false
-  normalizeAllGenerations(zupu.persons)
-  persist()
-}
-
-export function movePersonsToParent(personIds, targetParentId) {
-  if (!canEdit()) return
-  const targetParent = zupu.persons[targetParentId]
-  if (!targetParent) return
-  for (const pid of personIds) {
-    const person = zupu.persons[pid]
-    if (!person || pid === targetParentId) continue
-    for (const oldParentId of person.parentIds) {
-      const oldParent = zupu.persons[oldParentId]
-      if (oldParent) {
-        oldParent.childrenIds = oldParent.childrenIds.filter((c) => c !== pid)
-      }
-    }
-    if (!targetParent.childrenIds.includes(pid)) {
-      targetParent.childrenIds = [...targetParent.childrenIds, pid]
-    }
-    person.parentIds = [targetParentId]
-  }
-  normalizeAllGenerations(zupu.persons)
-  zupu.selectedIds = []
-  zupu.selectMode = false
-  zupu.moveTargetMode = false
-  zupu.anchorPersonId = personIds[0] ?? null
-  persist()
-}
-
-export function setMoveTargetMode(mode) {
-  zupu.moveTargetMode = mode
-}
-
 /** 自动整理：重新推导代际、清空手动排序并重新居中视图 */
 export function autoArrange() {
   if (!canEdit()) return
@@ -836,13 +652,8 @@ export function autoArrange() {
 }
 
 export function setLayoutMode(mode) {
-  if (!['dag', 'tree', 'ring'].includes(mode)) return
+  if (!['dag', 'tree', 'ring', 'cyto'].includes(mode)) return
   zupu.layoutMode = mode
-  try {
-    localStorage.setItem('zupu_layout_mode', mode)
-  } catch {
-    // ignore
-  }
   zupu.anchorPersonId = null
   zupu.recenterToken = (zupu.recenterToken || 0) + 1
 }
@@ -854,71 +665,6 @@ export function toggleLayoutMode() {
 export function setFamilyIntroPersonId(id, editMode) {
   zupu.familyIntroPersonId = id
   zupu.familyIntroEditMode = editMode ?? false
-}
-
-export function setTreeName(rootName, treeName) {
-  if (!canEdit()) return
-  zupu.treeNames[rootName] = treeName
-  zupu.availableTrees = deriveTreeList(zupu.persons, zupu.treeNames)
-  persist()
-}
-
-export function fetchTrees() {
-  zupu.availableTrees = deriveTreeList(zupu.persons, zupu.treeNames)
-}
-
-export function deleteTree(rootName) {
-  if (!canEdit()) return
-  const memberIds = findComponentByRootName(zupu.persons, rootName)
-  if (memberIds.length === 0) return
-  for (const id of memberIds) {
-    delete zupu.persons[id]
-    deleteImagesForPerson(id)
-    delete zupu.siblingOrder[id]
-    delete zupu.spouseOrder[id]
-  }
-  delete zupu.treeNames[rootName]
-  if (memberIds.includes(zupu.selectedPersonId)) zupu.selectedPersonId = null
-  if (zupu.currentTree === rootName) zupu.currentTree = null
-  zupu.availableTrees = deriveTreeList(zupu.persons, zupu.treeNames)
-  persist()
-}
-
-export function setShowTreeManager(show) {
-  zupu.showTreeManager = show
-}
-
-export function loadTree(nameOrId) {
-  if (!nameOrId) {
-    zupu.currentTree = null
-    zupu.anchorPersonId = null
-    zupu.relationMode = false
-    zupu.relationPickedIds = []
-    zupu.relationPath = null
-    persist()
-    fetchTrees()
-    return
-  }
-  zupu.currentTree = nameOrId
-  zupu.anchorPersonId = null
-  zupu.relationMode = false
-  zupu.relationPickedIds = []
-  zupu.relationPath = null
-  persist()
-  fetchTrees()
-}
-
-export function applyImportedData(data) {
-  zupu.persons = data.persons
-  zupu.siblingOrder = data.siblingOrder
-  zupu.spouseOrder = data.spouseOrder
-  zupu.selectedPersonId = data.selectedPersonId
-  zupu.currentTree = null
-  zupu.treeNames = data.treeNames
-  zupu.hydrated = true
-  zupu.showTreeManager = false
-  zupu.availableTrees = deriveTreeList(data.persons, data.treeNames)
-  resetInteractionState()
 }
 
 // ---------- 图片（走后端上传） ----------

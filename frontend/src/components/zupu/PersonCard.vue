@@ -9,7 +9,6 @@ import {
   toggleCollapse,
   toggleParentCollapse,
   pickRelationNode,
-  toggleSelectPerson,
 } from '../../store/zupu'
 
 const props = defineProps({
@@ -26,16 +25,18 @@ const props = defineProps({
   hasPath: { type: Boolean, default: false },
   isOnPath: { type: Boolean, default: false },
   isPathEnd: { type: Boolean, default: false },
-  selectMode: { type: Boolean, default: false },
-  isSelected: { type: Boolean, default: false },
-  moveTargetMode: { type: Boolean, default: false },
   relationLabel: { type: String, default: '' },
   isRelationSelf: { type: Boolean, default: false },
+  horizontal: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['add-relation', 'drag-start', 'move-target-pick', 'show-family-intro'])
+const emit = defineEmits(['add-relation', 'drag-start', 'show-family-intro'])
 
 const { CARD_WIDTH, CARD_HEIGHT } = getLayoutConstants()
+
+// 横向布局（手机竖屏）时卡片也旋转为横版：宽高互换
+const cardW = computed(() => (props.horizontal ? CARD_HEIGHT : CARD_WIDTH))
+const cardH = computed(() => (props.horizontal ? CARD_WIDTH : CARD_HEIGHT))
 
 const isSelectedCard = computed(() => zupu.selectedPersonId === props.person.id)
 const isMale = computed(() => props.person.gender === 'male')
@@ -56,10 +57,6 @@ const pathClass = computed(() =>
 const dimClass = computed(() =>
   props.hasPath && !props.isOnPath && !props.isPathEnd ? 'relation-dim' : '',
 )
-const selectClass = computed(() =>
-  props.selectMode && props.isSelected ? 'batch-selected' : '',
-)
-
 const cardClasses = computed(() => [
   'person-card',
   genderClass.value,
@@ -68,8 +65,37 @@ const cardClasses = computed(() => [
   { 'drag-source': props.isDragSource },
   pathClass.value,
   dimClass.value,
-  selectClass.value,
 ])
+
+// 展开/收起按钮：纵向布局时在卡片上下，横向布局（手机竖屏）时在卡片左右
+const childTogglePos = computed(() =>
+  props.horizontal
+    ? { x: cardW.value + 10, y: cardH.value / 2 }
+    : { x: cardW.value / 2, y: cardH.value + 10 },
+)
+const parentTogglePos = computed(() =>
+  props.horizontal
+    ? { x: -10, y: cardH.value / 2 }
+    : { x: cardW.value / 2, y: -10 },
+)
+const childToggleIcon = computed(() =>
+  props.horizontal
+    ? props.isCollapsed
+      ? '▼'
+      : '▶'
+    : props.isCollapsed
+      ? '▶'
+      : '▼',
+)
+const parentToggleIcon = computed(() =>
+  props.horizontal
+    ? props.isParentCollapsed
+      ? '▼'
+      : '◀'
+    : props.isParentCollapsed
+      ? '▶'
+      : '▲',
+)
 
 const genderSymbol = computed(() =>
   props.person.gender === 'male' ? '♂' : props.person.gender === 'female' ? '♀' : '',
@@ -81,6 +107,15 @@ const birthDeathText = computed(() =>
     ? `${props.person.birthYear ?? '?'}-${props.person.deathYear ?? ''}`
     : '',
 )
+
+// 女性卡片为八边棱形：在矩形四角切掉同样大小的直角边
+const OCTAGON_CUT = Math.round(Math.min(CARD_WIDTH, CARD_HEIGHT) * 0.24)
+const octagonPoints = computed(() => {
+  const w = cardW.value
+  const h = cardH.value
+  const c = OCTAGON_CUT
+  return `${c},0 ${w - c},0 ${w},${c} ${w},${h - c} ${w - c},${h} ${c},${h} 0,${h - c} 0,${c}`
+})
 
 // 男性卡片为圆形（椭圆），上下两端收窄，姓名行距略微收紧以让文字留在圆形内
 const nameStartY = computed(() => (isMale.value ? 15 : 16))
@@ -97,6 +132,18 @@ const layoutY = computed(() => {
   return { titleY, genderTextY, yearY }
 })
 
+// 横向布局（横版卡片）的文字：姓名横排，下方依次为尊称/字号与性别+生卒年
+const horizontalNameY = computed(() => (titleText.value ? 24 : 27))
+const horizontalTitleY = 38
+const horizontalInfoY = computed(() => (titleText.value ? 52 : 44))
+const horizontalInfoText = computed(() =>
+  [genderSymbol.value, birthDeathText.value].filter(Boolean).join(' '),
+)
+function nameCharX(i) {
+  const n = nameChars.value.length
+  return cardW.value / 2 + (i - (n - 1) / 2) * 16
+}
+
 const displayRelationLabel = computed(() => {
   const chars = [...(props.relationLabel || '')]
   if (chars.length > 5) return chars.slice(0, 5).join('') + '…'
@@ -108,14 +155,6 @@ const relationLabelWidth = computed(() =>
 )
 
 function handleCardClick() {
-  if (props.moveTargetMode) {
-    emit('move-target-pick', props.person.id)
-    return
-  }
-  if (props.selectMode) {
-    toggleSelectPerson(props.person.id)
-    return
-  }
   if (props.relationMode) {
     pickRelationNode(props.person.id)
   } else {
@@ -124,7 +163,7 @@ function handleCardClick() {
 }
 
 function onMouseDown(e) {
-  if (props.selectMode || props.moveTargetMode || props.relationMode) return
+  if (props.relationMode) return
   if (!canEditZupu.value) return
   if (e.button !== 0) return
   e.stopPropagation()
@@ -132,7 +171,7 @@ function onMouseDown(e) {
 }
 
 function onTouchStart(e) {
-  if (props.selectMode || props.moveTargetMode || props.relationMode) return
+  if (props.relationMode) return
   if (!canEditZupu.value) return
   if (e.touches.length !== 1) return
   e.stopPropagation()
@@ -145,10 +184,18 @@ function onTouchStart(e) {
   <g :class="cardClasses" :transform="`translate(${x}, ${y})`">
     <ellipse
       v-if="isMale"
-      :cx="CARD_WIDTH / 2"
-      :cy="CARD_HEIGHT / 2"
-      :rx="CARD_WIDTH / 2"
-      :ry="CARD_HEIGHT / 2"
+      :cx="cardW / 2"
+      :cy="cardH / 2"
+      :rx="cardW / 2"
+      :ry="cardH / 2"
+      class="card-bg"
+      @click="handleCardClick"
+      @mousedown="onMouseDown"
+      @touchstart="onTouchStart"
+    />
+    <polygon
+      v-else-if="isFemale"
+      :points="octagonPoints"
       class="card-bg"
       @click="handleCardClick"
       @mousedown="onMouseDown"
@@ -156,70 +203,85 @@ function onTouchStart(e) {
     />
     <rect
       v-else
-      :width="CARD_WIDTH"
-      :height="CARD_HEIGHT"
-      :rx="isFemale ? 0 : 8"
-      :ry="isFemale ? 0 : 8"
+      :width="cardW"
+      :height="cardH"
+      rx="8"
+      ry="8"
       class="card-bg"
       @click="handleCardClick"
       @mousedown="onMouseDown"
       @touchstart="onTouchStart"
     />
 
-    <text
-      v-for="(char, i) in nameChars"
-      :key="i"
-      :x="CARD_WIDTH / 2"
-      :y="nameStartY + i * nameStepY"
-      text-anchor="middle"
-      class="card-name"
-    >{{ char }}</text>
+    <template v-if="horizontal">
+      <text
+        v-for="(char, i) in nameChars"
+        :key="i"
+        :x="nameCharX(i)"
+        :y="horizontalNameY"
+        text-anchor="middle"
+        class="card-name"
+      >{{ char }}</text>
 
-    <text
-      v-if="titleText"
-      :x="CARD_WIDTH / 2"
-      :y="layoutY.titleY"
-      text-anchor="middle"
-      class="card-title"
-    >{{ titleText }}</text>
+      <text
+        v-if="titleText"
+        :x="cardW / 2"
+        :y="horizontalTitleY"
+        text-anchor="middle"
+        class="card-title"
+      >{{ titleText }}</text>
 
-    <text
-      :x="CARD_WIDTH / 2"
-      :y="layoutY.genderTextY"
-      text-anchor="middle"
-      class="card-info"
-    >{{ genderSymbol }}</text>
+      <text
+        v-if="horizontalInfoText"
+        :x="cardW / 2"
+        :y="horizontalInfoY"
+        text-anchor="middle"
+        class="card-info-compact"
+      >{{ horizontalInfoText }}</text>
+    </template>
 
-    <text
-      v-if="birthDeathText"
-      :x="CARD_WIDTH / 2"
-      :y="layoutY.yearY"
-      text-anchor="middle"
-      class="card-year"
-    >{{ birthDeathText }}</text>
+    <template v-else>
+      <text
+        v-for="(char, i) in nameChars"
+        :key="i"
+        :x="cardW / 2"
+        :y="nameStartY + i * nameStepY"
+        text-anchor="middle"
+        class="card-name"
+      >{{ char }}</text>
 
-    <g v-if="selectMode" class="card-select-check">
-      <circle
-        cx="14"
-        cy="14"
-        r="9"
-        :class="isSelected ? 'check-circle checked' : 'check-circle'"
-      />
-      <polyline
-        v-if="isSelected"
-        points="9,14 12.5,17.5 19,10.5"
-        class="check-mark"
-      />
-    </g>
+      <text
+        v-if="titleText"
+        :x="cardW / 2"
+        :y="layoutY.titleY"
+        text-anchor="middle"
+        class="card-title"
+      >{{ titleText }}</text>
+
+      <text
+        :x="cardW / 2"
+        :y="layoutY.genderTextY"
+        text-anchor="middle"
+        class="card-info"
+      >{{ genderSymbol }}</text>
+
+      <text
+        v-if="birthDeathText"
+        :x="cardW / 2"
+        :y="layoutY.yearY"
+        text-anchor="middle"
+        class="card-year"
+      >{{ birthDeathText }}</text>
+    </template>
 
     <g
-      v-if="canEditZupu && !relationMode && !selectMode"
+      v-if="canEditZupu && !relationMode"
       class="card-add-btn"
       @click.stop="emit('add-relation', person.id)"
     >
-      <circle :cx="CARD_WIDTH - 10" cy="10" r="8" />
+      <circle :cx="cardW - 10" cy="10" r="8" />
       <text
-        :x="CARD_WIDTH - 10"
+        :x="cardW - 10"
         y="14"
         text-anchor="middle"
         font-size="12"
@@ -232,13 +294,13 @@ function onTouchStart(e) {
       class="card-collapse-btn"
       @click.stop="toggleCollapse(person.id)"
     >
-      <circle :cx="CARD_WIDTH / 2" :cy="CARD_HEIGHT + 10" r="8" />
+      <circle :cx="childTogglePos.x" :cy="childTogglePos.y" r="8" />
       <text
-        :x="CARD_WIDTH / 2"
-        :y="CARD_HEIGHT + 14"
+        :x="childTogglePos.x"
+        :y="childTogglePos.y + 4"
         text-anchor="middle"
         font-size="10"
-      >{{ isCollapsed ? '▶' : '▼' }}</text>
+      >{{ childToggleIcon }}</text>
     </g>
 
     <g
@@ -246,20 +308,24 @@ function onTouchStart(e) {
       class="card-collapse-btn"
       @click.stop="toggleParentCollapse(person.id)"
     >
-      <circle :cx="CARD_WIDTH / 2" cy="-10" r="8" />
+      <circle :cx="parentTogglePos.x" :cy="parentTogglePos.y" r="8" />
       <text
-        :x="CARD_WIDTH / 2"
-        y="-6"
+        :x="parentTogglePos.x"
+        :y="parentTogglePos.y + 4"
         text-anchor="middle"
         font-size="10"
-      >{{ isParentCollapsed ? '▶' : '▲' }}</text>
+      >{{ parentToggleIcon }}</text>
     </g>
 
     <g
       v-if="relationLabel"
       class="card-relation-label"
       :class="{ 'is-self': isRelationSelf }"
-      :transform="`translate(${CARD_WIDTH / 2}, ${CARD_HEIGHT + 29})`"
+      :transform="
+        horizontal
+          ? `translate(${cardW + 34}, ${cardH / 2})`
+          : `translate(${cardW / 2}, ${cardH + 29})`
+      "
     >
       <rect
         :x="-relationLabelWidth / 2"
@@ -272,14 +338,14 @@ function onTouchStart(e) {
     </g>
 
     <g
-      v-if="person.familyIntro && !relationMode && !selectMode && !moveTargetMode"
+      v-if="person.familyIntro && !relationMode"
       class="card-family-intro-btn"
       @click.stop="emit('show-family-intro', person.id)"
     >
-      <circle cx="10" :cy="CARD_HEIGHT - 10" r="8" />
+      <circle cx="10" :cy="cardH - 10" r="8" />
       <text
         x="10"
-        :y="CARD_HEIGHT - 6"
+        :y="cardH - 6"
         text-anchor="middle"
         font-size="9"
         fill="white"

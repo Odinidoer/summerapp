@@ -1,5 +1,4 @@
 import type { Person, Gender, CalendarType } from '../types';
-import type { ImageMeta } from '../types';
 
 const STORAGE_KEY = 'genealogy_data';
 
@@ -130,8 +129,6 @@ export interface LocalData {
   siblingOrder: Record<string, string[]>;
   spouseOrder: Record<string, string[]>;
   selectedPersonId: string | null;
-  currentTree: string | null;
-  treeNames: Record<string, string>;
 }
 
 const EMPTY_DATA: LocalData = {
@@ -139,8 +136,6 @@ const EMPTY_DATA: LocalData = {
   siblingOrder: {},
   spouseOrder: {},
   selectedPersonId: null,
-  currentTree: null,
-  treeNames: {},
 };
 
 export function loadLocalData(): LocalData {
@@ -164,11 +159,9 @@ export function loadLocalData(): LocalData {
 
     let siblingOrder: Record<string, string[]> = {};
     let spouseOrder: Record<string, string[]> = {};
-    let treeNames: Record<string, string> = {};
     try {
       if (parsed.siblingOrder) siblingOrder = validateStringArrayRecord(parsed.siblingOrder, 'siblingOrder');
       if (parsed.spouseOrder) spouseOrder = validateStringArrayRecord(parsed.spouseOrder, 'spouseOrder');
-      if (parsed.treeNames) treeNames = validateStringRecord(parsed.treeNames, 'treeNames');
     } catch {
       // Fall back to empty for corrupted auxiliary fields
     }
@@ -178,8 +171,6 @@ export function loadLocalData(): LocalData {
       siblingOrder,
       spouseOrder,
       selectedPersonId: typeof parsed.selectedPersonId === 'string' ? parsed.selectedPersonId : null,
-      currentTree: typeof parsed.currentTree === 'string' ? parsed.currentTree : null,
-      treeNames,
     };
   } catch {
     return { ...EMPTY_DATA };
@@ -209,21 +200,6 @@ export function saveLocalDataImmediate(data: LocalData): void {
 
 export function clearLocalData(): void {
   localStorage.removeItem(STORAGE_KEY);
-}
-
-export function exportData(data: LocalData): string {
-  return JSON.stringify(data, null, 2);
-}
-
-function validateStringRecord(val: unknown, field: string): Record<string, string> {
-  if (!isPlainObject(val)) throw new Error(`Invalid data format: ${field} must be an object`);
-  const result: Record<string, string> = {};
-  for (const [k, v] of Object.entries(val)) {
-    if (!isSafeKey(k)) continue;
-    if (typeof v !== 'string') throw new Error(`Invalid data format: ${field}["${k}"] must be a string`);
-    result[k] = v;
-  }
-  return result;
 }
 
 function validateStringArrayRecord(val: unknown, field: string): Record<string, string[]> {
@@ -261,28 +237,5 @@ export function importData(json: string): LocalData {
     siblingOrder: parsed.siblingOrder ? validateStringArrayRecord(parsed.siblingOrder, 'siblingOrder') : {},
     spouseOrder: parsed.spouseOrder ? validateStringArrayRecord(parsed.spouseOrder, 'spouseOrder') : {},
     selectedPersonId: typeof parsed.selectedPersonId === 'string' ? parsed.selectedPersonId : null,
-    currentTree: typeof parsed.currentTree === 'string' ? parsed.currentTree : null,
-    treeNames: parsed.treeNames ? validateStringRecord(parsed.treeNames, 'treeNames') : {},
   };
-}
-
-export function extractImageMeta(parsed: unknown): Record<string, ImageMeta> | undefined {
-  if (!isPlainObject(parsed)) return undefined;
-  const raw = (parsed as Record<string, unknown>).images;
-  if (raw === undefined) return undefined;
-  if (!isPlainObject(raw)) throw new Error('Invalid data format: images must be an object');
-  const result: Record<string, ImageMeta> = {};
-  for (const [k, v] of Object.entries(raw)) {
-    if (!isSafeKey(k)) continue;
-    if (!isPlainObject(v)) throw new Error(`Invalid data format: images["${k}"] must be an object`);
-    const { id, personId, format, kind } = v as Record<string, unknown>;
-    if (typeof id !== 'string' || typeof personId !== 'string' || typeof format !== 'string') {
-      throw new Error(`Invalid data format: images["${k}"] has invalid metadata`);
-    }
-    if (kind !== 'avatar' && kind !== 'gallery') {
-      throw new Error(`Invalid data format: images["${k}"] kind must be avatar|gallery`);
-    }
-    result[k] = { id, personId, format, kind };
-  }
-  return result;
 }

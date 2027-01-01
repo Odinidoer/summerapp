@@ -7,7 +7,6 @@ import ZupuToolbar from '../components/zupu/ZupuToolbar.vue'
 import FamilyTreeCanvas from '../components/zupu/FamilyTreeCanvas.vue'
 import PersonSidebar from '../components/zupu/PersonSidebar.vue'
 import HelpGuide from '../components/zupu/HelpGuide.vue'
-import TreeManager from '../components/zupu/TreeManager.vue'
 import { zupu, loadGenealogy, flushPendingSave } from '../store/zupu'
 
 const helpOpen = ref(false)
@@ -36,7 +35,6 @@ onBeforeUnmount(() => {
         <PersonSidebar />
       </div>
       <HelpGuide :open="helpOpen" @close="helpOpen = false" />
-      <TreeManager />
     </div>
 
     <div v-if="zupu.loading && !zupu.hydrated" class="zupu-loading">

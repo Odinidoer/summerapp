@@ -1,6 +1,9 @@
 import type { Person } from '../types';
 import { isEnglish } from '../i18n';
 import dagre from '@dagrejs/dagre';
+import { optimizeDagCards } from './dagOptimizer';
+
+export type LayoutOrientation = 'TB' | 'LR';
 
 export interface FamilyUnit {
   id: string;
@@ -26,15 +29,18 @@ export interface LayoutResult {
   crossTreeParentUnits: Set<string>;
   minGen: number;
   maxGen: number;
+  /** 每个家庭单元内部的卡片排列顺序（图谱模式下经过距离/交叉优化） */
+  cardOrders: Map<string, string[]>;
 }
 
 const CARD_WIDTH_ZH = 64;
 const CARD_HEIGHT_ZH = 100;
 const CARD_WIDTH_EN = 100;
 const CARD_HEIGHT_EN = 72;
-const SIBLING_GAP = 30;
+// 「层级」模式下适当放大间距，避免同辈/代际过于紧凑
+const SIBLING_GAP = 40;
 const COUPLE_GAP = 10;
-const V_GAP = 50;
+const V_GAP = 70;
 
 export function getCardSize(): { width: number; height: number } {
   if (isEnglish()) return { width: CARD_WIDTH_EN, height: CARD_HEIGHT_EN };
@@ -46,10 +52,9 @@ export function getLayoutConstants() {
   return { CARD_WIDTH, CARD_HEIGHT, H_GAP: SIBLING_GAP, V_GAP, COUPLE_GAP };
 }
 
-function unitWidth(unit: FamilyUnit): number {
-  const { width: CARD_WIDTH } = getCardSize();
+function unitWidthOf(unit: FamilyUnit, crossSize: number): number {
   const totalPersons = 1 + unit.spouseIds.length;
-  return CARD_WIDTH * totalPersons + COUPLE_GAP * (totalPersons - 1);
+  return crossSize * totalPersons + COUPLE_GAP * (totalPersons - 1);
 }
 
 /**
@@ -102,8 +107,17 @@ export function computeLayout(
   persons: Record<string, Person>,
   siblingOrder?: Record<string, string[]>,
   layoutMode: 'tree' | 'ring' | 'dag' = 'tree',
+  orientation: LayoutOrientation = 'TB',
+  spouseOrder?: Record<string, string[]>,
 ): LayoutResult {
-  const { width: CARD_WIDTH, height: CARD_HEIGHT } = getCardSize();
+  // 逻辑坐标系：TB（纵向）模式下世代轴为 Y，LR（横向）模式下世代轴为 X。
+  // LR 先在逻辑坐标系里沿用原纵向算法（逻辑卡尺寸即纵版卡尺寸），最后再转置坐标：
+  // 转置后卡片物理尺寸也变为横版（卡宽=逻辑卡高，卡高=逻辑卡宽）。
+  const physical = getCardSize();
+  const CARD_WIDTH = physical.width;
+  const CARD_HEIGHT = physical.height;
+  const unitWidth = (unit: FamilyUnit) => unitWidthOf(unit, CARD_WIDTH);
+  let optimizedDagCards: Map<string, string[]> | null = null;
   const personList = Object.values(persons).sort((a, b) => {
     const ga = a.generation ?? 1;
     const gb = b.generation ?? 1;
@@ -117,7 +131,7 @@ export function computeLayout(
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   });
   if (personList.length === 0) {
-    return { units: new Map(), positions: new Map(), personToUnit: new Map(), rootUnitIds: [], effectiveRootIds: [], crossTreeLinks: [], crossTreeParentUnits: new Set(), minGen: 0, maxGen: 0 };
+    return { units: new Map(), positions: new Map(), personToUnit: new Map(), rootUnitIds: [], effectiveRootIds: [], crossTreeLinks: [], crossTreeParentUnits: new Set(), minGen: 0, maxGen: 0, cardOrders: new Map() };
   }
 
   const units = new Map<string, FamilyUnit>();
@@ -888,6 +902,238 @@ export function computeLayout(
 
   refineMergedFamilies();
 
+  // 图谱（DAG）布局的「距离」优化：
+  // dagre 只保证不重叠与减少交叉，同代内的先后顺序有时会把同父母的兄弟姐妹排得很远。
+  // 这里在 dagre 结果上做后处理，目标是让「总距离」最小：
+  //   总距离 = Σ(亲子关系权重 × |子女中心 - 父母中心|)
+  //          + Σ(同胞连边权重 × |兄弟姐妹中心之差|)
+  // 先按邻居重心重排同代次序（交叉扫描），再用保序回归（isotonic）把每个单元
+  // 拉到尽量贴近亲属的位置；最后用局部交换（2-opt，含简单相邻交换）直接验证
+  // 每一次交换是否能降低总距离，能降就保留。
+  const DAG_NODESEP = 46;
+  const SIBLING_WEIGHT = 2;
+  const refineDagCrossAxis = () => {
+    const laidOut = [...positions.keys()];
+    if (laidOut.length === 0) return;
+    const laidSet = new Set(laidOut);
+
+    // 1) 带权关系边：亲子边（每个父/母关系 +1）+ 同胞连边（同父母子女按当前顺序成链，权重 2）
+    const edgeWeights = new Map<string, number>();
+    const addEdge = (a: string, b: string, w: number) => {
+      if (!a || !b || a === b || !laidSet.has(a) || !laidSet.has(b)) return;
+      const key = a < b ? `${a}|${b}` : `${b}|${a}`;
+      edgeWeights.set(key, (edgeWeights.get(key) || 0) + w);
+    };
+    const childrenByParent = new Map<string, Set<string>>();
+    for (const uid of laidOut) {
+      const unit = units.get(uid);
+      if (!unit) continue;
+      for (const pid of [unit.personId, ...unit.spouseIds]) {
+        const p = persons[pid];
+        if (!p) continue;
+        for (const parId of p.parentIds) {
+          const pu = personToUnit.get(parId);
+          if (!pu || pu === uid || !laidSet.has(pu)) continue;
+          addEdge(pu, uid, 1);
+          if (!childrenByParent.has(pu)) childrenByParent.set(pu, new Set());
+          childrenByParent.get(pu)!.add(uid);
+        }
+      }
+    }
+    for (const childSet of childrenByParent.values()) {
+      const ordered = [...childSet].sort((a, b) => {
+        const diff = positions.get(a)!.x - positions.get(b)!.x;
+        if (Math.abs(diff) > 1e-6) return diff;
+        return a < b ? -1 : a > b ? 1 : 0;
+      });
+      for (let i = 0; i < ordered.length - 1; i++) {
+        addEdge(ordered[i], ordered[i + 1], SIBLING_WEIGHT);
+      }
+    }
+
+    const edgeList: { a: string; b: string; w: number }[] = [];
+    const neighborsOf = new Map<string, { id: string; w: number }[]>();
+    for (const uid of laidOut) neighborsOf.set(uid, []);
+    for (const [key, w] of edgeWeights) {
+      const [a, b] = key.split('|');
+      edgeList.push({ a, b, w });
+      neighborsOf.get(a)!.push({ id: b, w });
+      neighborsOf.get(b)!.push({ id: a, w });
+    }
+
+    // 2) 按 dagre 已给的世代（y）分行，行内按当前 x 排序
+    const rowMap = new Map<number, string[]>();
+    for (const uid of laidOut) {
+      const pos = positions.get(uid)!;
+      const key = Math.round(pos.y * 1000);
+      if (!rowMap.has(key)) rowMap.set(key, []);
+      rowMap.get(key)!.push(uid);
+    }
+    const rows = [...rowMap.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([y, ids]) => ({
+        y,
+        ids: ids.sort((a, b) => positions.get(a)!.x - positions.get(b)!.x),
+      }));
+    const rowOfUnit = new Map<string, number>();
+    rows.forEach((row, idx) => row.ids.forEach((uid) => rowOfUnit.set(uid, idx)));
+    const rowIds = rows.map((row) => [...row.ids]);
+
+    // 3) 给定每行次序，用保序回归求最小总距离下的坐标（保持次序与最小间距）
+    const computePositions = (orders: string[][], iters: number) => {
+      const x = new Map<string, number>();
+      for (let ri = 0; ri < rows.length; ri++) {
+        let cursor = 0;
+        for (const uid of orders[ri]) {
+          x.set(uid, cursor);
+          cursor += unitWidth(units.get(uid)!) + DAG_NODESEP;
+        }
+      }
+      const center = (uid: string) =>
+        x.get(uid)! + unitWidth(units.get(uid)!) / 2;
+      for (let it = 0; it < iters; it++) {
+        for (let ri = 0; ri < rows.length; ri++) {
+          const ids = orders[ri];
+          const n = ids.length;
+          if (n === 0) continue;
+          const offsets: number[] = [];
+          let offset = 0;
+          for (let i = 0; i < n; i++) {
+            if (i > 0) offset += unitWidth(units.get(ids[i - 1])!) + DAG_NODESEP;
+            offsets.push(offset);
+          }
+          const desired = ids.map((uid) => {
+            const nbrs = neighborsOf.get(uid)!;
+            if (nbrs.length === 0) return x.get(uid)!;
+            let tw = 0;
+            let sum = 0;
+            for (const nb of nbrs) {
+              tw += nb.w;
+              sum += center(nb.id) * nb.w;
+            }
+            return sum / tw - unitWidth(units.get(uid)!) / 2;
+          });
+          const shifted = desired.map((v, i) => v - offsets[i]);
+          const blocks: { sum: number; count: number }[] = [];
+          for (const v of shifted) {
+            let block = { sum: v, count: 1 };
+            while (
+              blocks.length > 0 &&
+              blocks[blocks.length - 1].sum / blocks[blocks.length - 1].count >
+                block.sum / block.count
+            ) {
+              const prev = blocks.pop()!;
+              block = {
+                sum: prev.sum + block.sum,
+                count: prev.count + block.count,
+              };
+            }
+            blocks.push(block);
+          }
+          let cursor = 0;
+          for (const b of blocks) {
+            const val = b.sum / b.count;
+            for (let k = 0; k < b.count; k++) {
+              const i = cursor + k;
+              x.set(ids[i], val + offsets[i]);
+            }
+            cursor += b.count;
+          }
+        }
+      }
+      let obj = 0;
+      for (const e of edgeList) {
+        obj += e.w * Math.abs(center(e.a) - center(e.b));
+      }
+      return { obj, x };
+    };
+
+    // 4) 交叉扫描：按加权邻居重心重排每行次序
+    const approx = new Map<string, number>();
+    for (const uid of laidOut) approx.set(uid, positions.get(uid)!.x);
+    for (let iter = 0; iter < 12; iter++) {
+      const rowIdxOrder =
+        iter % 2 === 0
+          ? rows.map((_, i) => i)
+          : rows.map((_, i) => rows.length - 1 - i);
+      for (const ri of rowIdxOrder) {
+        const ids = rowIds[ri];
+        const prevOrder = new Map(ids.map((uid, i) => [uid, i]));
+        const keys = new Map<string, number>();
+        for (const uid of ids) {
+          const nbrs = neighborsOf.get(uid)!.filter(
+            (nb) => rowOfUnit.get(nb.id) !== rowOfUnit.get(uid),
+          );
+          if (nbrs.length === 0) {
+            keys.set(uid, approx.get(uid)!);
+          } else {
+            let tw = 0;
+            let sum = 0;
+            for (const nb of nbrs) {
+              tw += nb.w;
+              sum += (approx.get(nb.id)! + unitWidth(units.get(nb.id)!) / 2) * nb.w;
+            }
+            keys.set(uid, sum / tw);
+          }
+        }
+        ids.sort((a, b) => {
+          const diff = keys.get(a)! - keys.get(b)!;
+          if (Math.abs(diff) > 0.01) return diff;
+          return (prevOrder.get(a) ?? 0) - (prevOrder.get(b) ?? 0);
+        });
+        let cursor = 0;
+        for (const uid of ids) {
+          approx.set(uid, cursor);
+          cursor += unitWidth(units.get(uid)!) + DAG_NODESEP;
+        }
+      }
+    }
+
+    // 5) 局部交换优化：直接比较交换前后的总距离，能降就保留
+    let best = computePositions(rowIds, 30);
+    let budget = 5000;
+    for (let round = 0; round < 8 && budget > 0; round++) {
+      let improved = false;
+      for (let ri = 0; ri < rowIds.length && budget > 0; ri++) {
+        const n = rowIds[ri].length;
+        if (n < 2) continue;
+        const maxSpan = n <= 20 ? n : 6;
+        for (let i = 0; i < n && budget > 0; i++) {
+          for (let j = i + 1; j < Math.min(n, i + maxSpan) && budget > 0; j++) {
+            budget--;
+            const ids = rowIds[ri];
+            const tmp = ids[i];
+            ids[i] = ids[j];
+            ids[j] = tmp;
+            const res = computePositions(rowIds, 20);
+            if (res.obj < best.obj - 0.5) {
+              best = res;
+              improved = true;
+            } else {
+              ids[j] = ids[i];
+              ids[i] = tmp;
+            }
+          }
+        }
+      }
+      if (!improved) break;
+    }
+    best = computePositions(rowIds, 40);
+
+    for (let ri = 0; ri < rows.length; ri++) {
+      for (const uid of rowIds[ri]) {
+        positions.set(uid, { x: best.x.get(uid)!, y: positions.get(uid)!.y });
+      }
+    }
+    let minX = Infinity;
+    for (const pos of positions.values()) {
+      if (pos.x < minX) minX = pos.x;
+    }
+    if (Number.isFinite(minX) && minX !== 0) {
+      for (const pos of positions.values()) pos.x -= minX;
+    }
+  };
+
   // 环形布局：按代次分同心圆环，把每个家庭单元均匀分布在圆周上，避免层级横向拥挤
   const applyRingLayout = () => {
     const laidOut = [...positions.keys()];
@@ -1104,7 +1350,7 @@ export function computeLayout(
     const g = new dagre.graphlib.Graph();
     g.setGraph({
       rankdir: 'TB',
-      nodesep: 46,
+      nodesep: DAG_NODESEP,
       ranksep: 128,
       marginx: 20,
       marginy: 20,
@@ -1163,6 +1409,22 @@ export function computeLayout(
       });
     }
 
+    // 先用旧的「距离+同胞」优化得到一个较整齐的起始排列，再用综合优化（长度+交叉+夫妻交换）进一步收敛
+    refineDagCrossAxis();
+    const optCards = optimizeDagCards({
+      units,
+      positions,
+      persons,
+      personToUnit,
+      unitWidth,
+      cardWidth: CARD_WIDTH,
+      coupleGap: COUPLE_GAP,
+      nodesep: DAG_NODESEP,
+      orderFn: (unit) =>
+        computeUnitPersonOrder(unit.personId, unit.spouseIds, persons, spouseOrder),
+    });
+    if (optCards) optimizedDagCards = optCards;
+
     let minX = Infinity;
     let minY = Infinity;
     for (const pos of positions.values()) {
@@ -1183,6 +1445,27 @@ export function computeLayout(
     applyDagLayout();
   }
 
+  // 横向布局：把逻辑坐标 (x=同辈轴, y=世代轴) 转置为物理坐标 (x=世代轴, y=同辈轴)
+  if (orientation === 'LR') {
+    for (const [uid, pos] of positions) {
+      positions.set(uid, { x: pos.y, y: pos.x });
+    }
+  }
+
+  const cardOrders = new Map<string, string[]>();
+  for (const unit of units.values()) {
+    if (!visited.has(unit.id)) continue;
+    const custom = optimizedDagCards?.get(unit.id);
+    if (custom && custom.length) {
+      cardOrders.set(unit.id, custom);
+    } else {
+      cardOrders.set(
+        unit.id,
+        computeUnitPersonOrder(unit.personId, unit.spouseIds, persons, spouseOrder),
+      );
+    }
+  }
+
   let minGen = Infinity;
   let maxGen = -Infinity;
   for (const unit of units.values()) {
@@ -1193,5 +1476,5 @@ export function computeLayout(
   }
   if (minGen === Infinity) { minGen = 0; maxGen = 0; }
 
-  return { units, positions, personToUnit, rootUnitIds: [...primaryRoots, ...secondaryRoots], effectiveRootIds: effectiveRoots, crossTreeLinks: visibleCrossTreeLinks, crossTreeParentUnits, minGen, maxGen };
+  return { units, positions, personToUnit, rootUnitIds: [...primaryRoots, ...secondaryRoots], effectiveRootIds: effectiveRoots, crossTreeLinks: visibleCrossTreeLinks, crossTreeParentUnits, minGen, maxGen, cardOrders };
 }

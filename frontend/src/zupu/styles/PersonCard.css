@@ -29,8 +29,8 @@
 }
 
 .person-card.female .card-bg {
-  fill: #fde8f0;
-  stroke: #da7ea8;
+  fill: #e6f7ea;
+  stroke: #7fc99b;
 }
 
 .person-card.deceased .card-bg {
@@ -47,7 +47,7 @@
 }
 
 .person-card.female.selected .card-bg {
-  stroke: #c0392b;
+  stroke: #2e9e63;
   stroke-width: 2.5;
 }
 
@@ -73,6 +73,12 @@
 
 .card-info {
   font-size: 12px;
+  fill: #666;
+  pointer-events: none;
+}
+
+.card-info-compact {
+  font-size: 10px;
   fill: #666;
   pointer-events: none;
 }

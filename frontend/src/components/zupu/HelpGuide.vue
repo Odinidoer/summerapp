@@ -16,10 +16,6 @@ const emit = defineEmits(['close'])
       </div>
       <div class="help-body">
         <div class="help-section">
-          <h3>{{ t('helpTreeManagerTitle') }}</h3>
-          <p>{{ t('helpTreeManagerContent') }}</p>
-        </div>
-        <div class="help-section">
           <h3>{{ t('helpAddPersonTitle') }}</h3>
           <p>{{ t('helpAddPersonContent') }}</p>
         </div>
@@ -32,20 +28,12 @@ const emit = defineEmits(['close'])
           <p>{{ t('helpEditInfoContent') }}</p>
         </div>
         <div class="help-section">
-          <h3>{{ t('helpSelectTitle') }}</h3>
-          <p>{{ t('helpSelectContent') }}</p>
-        </div>
-        <div class="help-section">
           <h3>{{ t('helpRelationChainTitle') }}</h3>
           <p>{{ t('helpRelationChainContent') }}</p>
         </div>
         <div class="help-section">
           <h3>{{ t('helpDataSafetyTitle') }}</h3>
           <p>{{ t('helpDataSafetyContent') }}</p>
-        </div>
-        <div class="help-section">
-          <h3>{{ t('helpImportExportTitle') }}</h3>
-          <p>{{ t('helpImportExportContent') }}</p>
         </div>
       </div>
     </div>
