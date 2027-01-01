@@ -1102,7 +1102,22 @@ onBeforeUnmount(() => {
           :class="dragGhost.genderClass"
           :transform="`translate(${dragRender.currentSvgX}, ${dragRender.currentSvgY})`"
         >
-          <rect :width="CARD_WIDTH" :height="CARD_HEIGHT" rx="8" ry="8" class="card-bg" />
+          <ellipse
+            v-if="dragGhost.genderClass === 'male'"
+            :cx="CARD_WIDTH / 2"
+            :cy="CARD_HEIGHT / 2"
+            :rx="CARD_WIDTH / 2"
+            :ry="CARD_HEIGHT / 2"
+            class="card-bg"
+          />
+          <rect
+            v-else
+            :width="CARD_WIDTH"
+            :height="CARD_HEIGHT"
+            :rx="dragGhost.genderClass === 'female' ? 0 : 8"
+            :ry="dragGhost.genderClass === 'female' ? 0 : 8"
+            class="card-bg"
+          />
           <text
             v-for="(char, i) in dragGhost.chars"
             :key="i"

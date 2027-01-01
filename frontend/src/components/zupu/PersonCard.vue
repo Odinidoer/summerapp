@@ -38,6 +38,8 @@ const emit = defineEmits(['add-relation', 'drag-start', 'move-target-pick', 'sho
 const { CARD_WIDTH, CARD_HEIGHT } = getLayoutConstants()
 
 const isSelectedCard = computed(() => zupu.selectedPersonId === props.person.id)
+const isMale = computed(() => props.person.gender === 'male')
+const isFemale = computed(() => props.person.gender === 'female')
 const genderClass = computed(() =>
   props.person.gender === 'male' ? 'male' : props.person.gender === 'female' ? 'female' : '',
 )
@@ -80,9 +82,13 @@ const birthDeathText = computed(() =>
     : '',
 )
 
+// 男性卡片为圆形（椭圆），上下两端收窄，姓名行距略微收紧以让文字留在圆形内
+const nameStartY = computed(() => (isMale.value ? 15 : 16))
+const nameStepY = computed(() => (isMale.value ? 15 : 17))
+
 const layoutY = computed(() => {
   const n = nameChars.value.length
-  let cursor = 16 + n * 17 + 2
+  let cursor = nameStartY.value + n * nameStepY.value + 2
   const titleY = cursor
   if (titleText.value) cursor += 14
   const genderTextY = cursor
@@ -137,11 +143,23 @@ function onTouchStart(e) {
 
 <template>
   <g :class="cardClasses" :transform="`translate(${x}, ${y})`">
+    <ellipse
+      v-if="isMale"
+      :cx="CARD_WIDTH / 2"
+      :cy="CARD_HEIGHT / 2"
+      :rx="CARD_WIDTH / 2"
+      :ry="CARD_HEIGHT / 2"
+      class="card-bg"
+      @click="handleCardClick"
+      @mousedown="onMouseDown"
+      @touchstart="onTouchStart"
+    />
     <rect
+      v-else
       :width="CARD_WIDTH"
       :height="CARD_HEIGHT"
-      rx="8"
-      ry="8"
+      :rx="isFemale ? 0 : 8"
+      :ry="isFemale ? 0 : 8"
       class="card-bg"
       @click="handleCardClick"
       @mousedown="onMouseDown"
@@ -152,7 +170,7 @@ function onTouchStart(e) {
       v-for="(char, i) in nameChars"
       :key="i"
       :x="CARD_WIDTH / 2"
-      :y="16 + i * 17"
+      :y="nameStartY + i * nameStepY"
       text-anchor="middle"
       class="card-name"
     >{{ char }}</text>

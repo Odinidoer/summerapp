@@ -60,6 +60,10 @@ img {
   display: flex;
   justify-content: center;
   min-height: 100vh;
+  /* 真机上 100vh 是地址栏收起后的大视口，比可见视口高 50~100px，
+     会让页面底部多出一条可滚动的空白；改用可见视口高度（dvh + JS 实测的 --app-h） */
+  min-height: 100dvh;
+  min-height: var(--app-h, 100dvh);
 }
 
 /* ---------- 外壳与底部导航 ---------- */
@@ -69,6 +73,8 @@ img {
   width: 100%;
   max-width: 480px;
   min-height: 100vh;
+  min-height: 100dvh;
+  min-height: var(--app-h, 100dvh);
   background: var(--bg);
   box-shadow: 0 0 60px rgba(35, 39, 47, 0.12);
   overflow-x: hidden;
@@ -84,7 +90,7 @@ img {
 }
 
 .with-tabbar {
-  padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(64px + var(--safe-b, env(safe-area-inset-bottom, 0px)));
 }
 
 .tabbar {
@@ -98,7 +104,7 @@ img {
   background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(14px);
   border-top: 1px solid var(--border);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-bottom: var(--safe-b, env(safe-area-inset-bottom, 0px));
   z-index: 50;
 }
 

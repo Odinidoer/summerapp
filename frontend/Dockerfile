@@ -24,9 +24,17 @@ RUN npm run build
 # 生产镜像：nginx 托管静态文件并反向代理后端
 FROM nginx:1.27-alpine AS prod
 
+# 访问日志时间统一按北京时间输出（POSIX TZ 写法，alpine 无需额外装 tzdata）
+ENV TZ=CST-8
+
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
+# 入口脚本 + 日志着色器：nginx 写结构化访问日志，按 IP 着色后转发到容器 stdout
+COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY access-log.awk /usr/local/bin/access-log.awk
+RUN chmod +x /usr/local/bin/entrypoint.sh
 
 EXPOSE 80
 
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["nginx", "-g", "daemon off;"]
