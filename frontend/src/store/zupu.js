@@ -598,36 +598,6 @@ export function getAllPersons() {
   return Object.values(zupu.persons)
 }
 
-function resetInteractionState() {
-  zupu.relationMode = false
-  zupu.relationPickedIds = []
-  zupu.relationPath = null
-  zupu.familyIntroPersonId = null
-  zupu.familyIntroEditMode = false
-  zupu.anchorPersonId = null
-  zupu.sidebarOpen = false
-}
-
-export async function reset() {
-  if (!canEdit()) return
-  if (saveTimer) {
-    clearTimeout(saveTimer)
-    saveTimer = null
-  }
-  dirty = false
-  try {
-    await api.del('/api/admin/genealogy')
-  } catch (e) {
-    zupu.saveError = e.message || '清空失败'
-  }
-  zupu.persons = {}
-  zupu.selectedPersonId = null
-  zupu.siblingOrder = {}
-  zupu.spouseOrder = {}
-  zupu.images = {}
-  resetInteractionState()
-}
-
 export function toggleRelationMode() {
   zupu.relationMode = !zupu.relationMode
   zupu.relationPickedIds = []
@@ -652,7 +622,7 @@ export function autoArrange() {
 }
 
 export function setLayoutMode(mode) {
-  if (!['dag', 'tree', 'ring', 'cyto'].includes(mode)) return
+  if (!['dag', 'tree', 'ring'].includes(mode)) return
   zupu.layoutMode = mode
   zupu.anchorPersonId = null
   zupu.recenterToken = (zupu.recenterToken || 0) + 1

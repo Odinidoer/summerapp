@@ -117,20 +117,21 @@ const octagonPoints = computed(() => {
   return `${c},0 ${w - c},0 ${w},${c} ${w},${h - c} ${w - c},${h} ${c},${h} 0,${h - c} 0,${c}`
 })
 
-// 男性卡片为圆形（椭圆），上下两端收窄，姓名行距略微收紧以让文字留在圆形内
-const nameStartY = computed(() => (isMale.value ? 15 : 16))
-const nameStepY = computed(() => (isMale.value ? 15 : 17))
+// 姓名字号在样式里为 22.4px（原 14px 的 1.6 倍），逐字竖排的起始位置与行距按放大后的字号重排，
+// 避免文字重叠或顶出卡片；男性卡片为圆形（椭圆），上下两端收窄，首字略微下移以留在圆形内
+const NAME_FONT_SIZE = 22.4
+const nameStartY = computed(() => (isMale.value ? 24 : 22))
+const nameStepY = 24
 
-const layoutY = computed(() => {
+// 姓名最后一字的字形下缘之下依次为「尊称 + 性别」一行与生卒年一行
+const infoRowY = computed(() => {
   const n = nameChars.value.length
-  let cursor = nameStartY.value + n * nameStepY.value + 2
-  const titleY = cursor
-  if (titleText.value) cursor += 14
-  const genderTextY = cursor
-  cursor += 14
-  const yearY = cursor
-  return { titleY, genderTextY, yearY }
+  return nameStartY.value + (n - 1) * nameStepY + NAME_FONT_SIZE * 0.12 + 9
 })
+const yearY = computed(() => infoRowY.value + 12)
+const infoRowText = computed(() =>
+  [titleText.value, genderSymbol.value].filter(Boolean).join(' '),
+)
 
 // 横向布局（横版卡片）的文字：姓名横排，下方依次为尊称/字号与性别+生卒年
 const horizontalNameY = computed(() => (titleText.value ? 24 : 27))
@@ -141,7 +142,8 @@ const horizontalInfoText = computed(() =>
 )
 function nameCharX(i) {
   const n = nameChars.value.length
-  return cardW.value / 2 + (i - (n - 1) / 2) * 16
+  // 字间距随姓名字号等比放大（原 16px）
+  return cardW.value / 2 + (i - (n - 1) / 2) * 24
 }
 
 const displayRelationLabel = computed(() => {
@@ -251,24 +253,17 @@ function onTouchStart(e) {
       >{{ char }}</text>
 
       <text
-        v-if="titleText"
+        v-if="infoRowText"
         :x="cardW / 2"
-        :y="layoutY.titleY"
-        text-anchor="middle"
-        class="card-title"
-      >{{ titleText }}</text>
-
-      <text
-        :x="cardW / 2"
-        :y="layoutY.genderTextY"
+        :y="infoRowY"
         text-anchor="middle"
         class="card-info"
-      >{{ genderSymbol }}</text>
+      >{{ infoRowText }}</text>
 
       <text
         v-if="birthDeathText"
         :x="cardW / 2"
-        :y="layoutY.yearY"
+        :y="yearY"
         text-anchor="middle"
         class="card-year"
       >{{ birthDeathText }}</text>

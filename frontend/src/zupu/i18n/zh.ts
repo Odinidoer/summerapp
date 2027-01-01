@@ -12,19 +12,16 @@ const zh = {
   cancel: '取消',
   addPerson: '+ 新建人物',
   showRelation: '展示关系',
-  clear: '清空',
   relationHint1: '请点选一个参照人物，查看其他人对他的称谓',
   relationHint2: '参照人物：{name}，点击其他人可切换',
   relationNoPath: '{nameA} 与 {nameB} 之间无关系',
   relationPathFound: '{nameA} → {nameB}（经过 {count} 人），点选新人物可重新查找',
-  confirmClear: '确定要清空所有数据吗？',
 
   // App.tsx toolbar extras
   autoArrange: '自动整理',
   layoutDag: '图谱',
   layoutTree: '层级',
-  layoutCyto: '关系网',
-  switchLayout: '切换布局方式（图谱/层级/关系网）',
+  switchLayout: '切换布局方式（图谱/层级）',
   help: '帮助',
   feedback: '提建议',
 

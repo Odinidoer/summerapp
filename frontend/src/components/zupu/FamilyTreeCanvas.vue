@@ -6,7 +6,6 @@ import {
   computeUnitPersonOrder,
   getLayoutConstants,
 } from '../../zupu/layout/engine'
-import { computeCytoGraph } from '../../zupu/layout/cytoLayout'
 import PersonCard from './PersonCard.vue'
 import AddPersonDialog from './AddPersonDialog.vue'
 import FamilyIntroModal from './FamilyIntroModal.vue'
@@ -20,8 +19,6 @@ import {
   setSiblingOrder,
   setGeneration,
   setFamilyIntroPersonId,
-  selectPerson,
-  pickRelationNode,
 } from '../../store/zupu'
 
 const ROOTS_KEY = '__roots__'
@@ -70,62 +67,6 @@ const layout = computed(() =>
     zupu.spouseOrder,
   ),
 )
-
-// Cytoscape 风格关系网：节点大小按相关线条数（度数）映射
-const cytoGraph = computed(() =>
-  zupu.layoutMode === 'cyto' ? computeCytoGraph(zupu.persons) : null,
-)
-const cytoNodeMap = computed(() => {
-  const map = new Map()
-  if (cytoGraph.value) {
-    for (const node of cytoGraph.value.nodes) map.set(node.id, node)
-  }
-  return map
-})
-const cytoEdges = computed(() => {
-  const graph = cytoGraph.value
-  if (!graph) return []
-  const map = cytoNodeMap.value
-  const result = []
-  for (const e of graph.edges) {
-    const a = map.get(e.source)
-    const b = map.get(e.target)
-    if (!a || !b) continue
-    const spouse = e.sourceSpouse ? map.get(e.sourceSpouse) : null
-    const sx = spouse ? (a.x + spouse.x) / 2 : a.x
-    const sy = spouse ? (a.y + spouse.y) / 2 : a.y
-    const dx = b.x - sx
-    const dy = b.y - sy
-    const dist = Math.hypot(dx, dy) || 1
-    const ux = dx / dist
-    const uy = dy / dist
-    const padA = spouse ? 0 : a.r + 3
-    const padB = b.r + (e.kind === 'spouse' ? 3 : 9)
-    result.push({
-      key: e.key,
-      kind: e.kind,
-      x1: sx + ux * padA,
-      y1: sy + uy * padA,
-      x2: b.x - ux * padB,
-      y2: b.y - uy * padB,
-    })
-  }
-  return result
-})
-
-function cytoOctagonPoints(r) {
-  const c = Math.round(r * 2 * 0.24)
-  return `${-r + c},${-r} ${r - c},${-r} ${r},${-r + c} ${r},${r - c} ${r - c},${r} ${-r + c},${r} ${-r},${r - c} ${-r},${-r + c}`
-}
-
-function cytoNodeFont(r) {
-  return Math.max(9, Math.min(14, Math.round(r * 0.45)))
-}
-
-function onCytoNodeClick(node) {
-  if (zupu.relationMode) pickRelationNode(node.id)
-  else selectPerson(node.id)
-}
 
 const pathSet = computed(() => new Set(zupu.relationPath ?? []))
 const pathEndSet = computed(() => new Set(zupu.relationPickedIds ?? []))
@@ -182,21 +123,6 @@ watch(
 )
 
 function getGraphBounds() {
-  if (cytoGraph.value) {
-    const nodes = cytoGraph.value.nodes
-    if (nodes.length === 0) return null
-    let minX = Infinity
-    let maxX = -Infinity
-    let minY = Infinity
-    let maxY = -Infinity
-    for (const n of nodes) {
-      if (n.x - n.r < minX) minX = n.x - n.r
-      if (n.x + n.r > maxX) maxX = n.x + n.r
-      if (n.y - n.r < minY) minY = n.y - n.r
-      if (n.y + n.r > maxY) maxY = n.y + n.r
-    }
-    return { minX, maxX, minY, maxY }
-  }
   if (layout.value.positions.size === 0) return null
   let minX = Infinity
   let maxX = -Infinity
@@ -224,16 +150,9 @@ function centerViewOnSelected(resetZoom = false) {
   }
   const z = zoom.value
   const targetId = zupu.selectedPersonId
-  if (cytoGraph.value) {
-    const node = targetId ? cytoNodeMap.value.get(targetId) : null
-    if (node) {
-      pan.value = { x: vw / 2 - node.x * z, y: vh / 2 - node.y * z }
-      return
-    }
-  }
   const unitId = targetId ? layout.value.personToUnit.get(targetId) : undefined
   const pos = unitId ? layout.value.positions.get(unitId) : undefined
-  if (pos && !cytoGraph.value) {
+  if (pos) {
     const unit = unitId ? layout.value.units.get(unitId) : undefined
     let offset = { x: 0, y: 0 }
     if (unit && targetId) {
@@ -280,7 +199,7 @@ function fitViewToTree() {
 }
 
 watch(
-  () => [zupu.hydrated, layout.value, cytoGraph.value],
+  () => [zupu.hydrated, layout.value],
   async () => {
     if (initialCenterDone || !zupu.hydrated) return
     if (layout.value.positions.size === 0) return
@@ -1169,7 +1088,6 @@ onBeforeUnmount(() => {
         </marker>
       </defs>
       <g :transform="`translate(${pan.x}, ${pan.y}) scale(${zoom})`">
-        <g v-if="!cytoGraph">
         <line
           v-for="l in coupleLines"
           :key="l.key"
@@ -1272,66 +1190,6 @@ onBeforeUnmount(() => {
             text-anchor="middle"
             class="card-name"
           >{{ glyph.char }}</text>
-        </g>
-        </g>
-
-        <g v-else class="cyto-graph">
-          <line
-            v-for="e in cytoEdges"
-            :key="e.key"
-            :x1="e.x1"
-            :y1="e.y1"
-            :x2="e.x2"
-            :y2="e.y2"
-            class="cyto-edge"
-            :class="e.kind"
-            :marker-end="e.kind === 'parent' ? 'url(#zupu-arrow)' : undefined"
-          />
-          <g
-            v-for="node in cytoGraph.nodes"
-            :key="node.id"
-            class="cyto-node person-card"
-            :class="[
-              node.person.gender === 'male'
-                ? 'male'
-                : node.person.gender === 'female'
-                  ? 'female'
-                  : '',
-              {
-                selected: zupu.selectedPersonId === node.id,
-              },
-            ]"
-            :transform="`translate(${node.x}, ${node.y})`"
-            @click.stop="onCytoNodeClick(node)"
-          >
-            <title>{{ node.person.name }}（{{ node.degree }} 条关系线）</title>
-            <circle
-              v-if="node.person.gender === 'male'"
-              :r="node.r"
-              class="card-bg"
-            />
-            <polygon
-              v-else-if="node.person.gender === 'female'"
-              :points="cytoOctagonPoints(node.r)"
-              class="card-bg"
-            />
-            <rect
-              v-else
-              :x="-node.r"
-              :y="-node.r"
-              :width="node.r * 2"
-              :height="node.r * 2"
-              :rx="node.r * 0.3"
-              :ry="node.r * 0.3"
-              class="card-bg"
-            />
-            <text
-              y="4"
-              text-anchor="middle"
-              class="card-name cyto-node-name"
-              :style="{ fontSize: cytoNodeFont(node.r) + 'px' }"
-            >{{ node.person.name }}</text>
-          </g>
         </g>
       </g>
     </svg>

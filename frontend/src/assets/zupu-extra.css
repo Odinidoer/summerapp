@@ -528,29 +528,3 @@
 .zupu-app .dag-arrow-head {
   fill: #8fa3b0;
 }
-
-/* ===== Cytoscape 风格关系网（布局模式：关系网） ===== */
-.zupu-app .cyto-edge {
-  stroke: #a9c4e4;
-  stroke-width: 1.6;
-  fill: none;
-}
-.zupu-app .cyto-edge.spouse {
-  stroke: #e58fb1;
-  stroke-dasharray: 5 4;
-}
-.zupu-app .cyto-node {
-  cursor: pointer;
-}
-.zupu-app .cyto-node-name {
-  dominant-baseline: middle;
-  pointer-events: none;
-  paint-order: stroke;
-  stroke: #fff;
-  stroke-width: 2px;
-  stroke-linejoin: round;
-  transform-box: fill-box;
-  transform-origin: center;
-  /* 关系网文字放大到原来的 2 倍 */
-  transform: scale(2);
-}

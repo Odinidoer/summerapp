@@ -1004,7 +1004,8 @@
   stroke-width: 2.5;
 }
 .zupu-app .card-name {
-  font-size: 14px;
+  /* 姓名字号在原 14px 基础上加大 1.6 倍（关系网节点另有内联字号 + scale 放大） */
+  font-size: 22.4px;
   font-weight: 600;
   fill: #1a1a2e;
   pointer-events: none;
@@ -1847,13 +1848,6 @@
 .zupu-app .toolbar-btn.primary:hover {
   background: #3a7bc8;
 }
-.zupu-app .toolbar-btn.danger {
-  color: #e74c3c;
-  border-color: #f5c6cb;
-}
-.zupu-app .toolbar-btn.danger:hover {
-  background: #fef0ef;
-}
 .zupu-app .toolbar-btn.active {
   background: #4a90d9;
   color: white;
@@ -1929,9 +1923,6 @@
     padding: 10px 14px;
     font-size: 14px;
     flex-shrink: 0;
-  }
-.zupu-app .toolbar-btn.danger {
-    display: none;
   }
 .zupu-app .mobile-extra {
     flex-shrink: 0;

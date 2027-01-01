@@ -5,7 +5,6 @@ import {
   zupu,
   canEditZupu,
   addPerson,
-  reset,
   autoArrange,
   setLayoutMode,
   toggleRelationMode,
@@ -32,12 +31,6 @@ function handleAddRoot() {
   addPerson(newName.value.trim(), newGender.value)
   newName.value = ''
   showNewPerson.value = false
-}
-
-async function handleReset() {
-  if (!canEditZupu.value) return
-  if (personCount.value > 0 && !window.confirm(t('confirmClear'))) return
-  await reset()
 }
 
 function handleAutoArrange() {
@@ -87,14 +80,6 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
           >
             {{ t('layoutTree') }}
           </button>
-          <button
-            type="button"
-            class="layout-switch-btn"
-            :class="{ active: zupu.layoutMode === 'cyto' }"
-            @click="setLayoutMode('cyto')"
-          >
-            {{ t('layoutCyto') }}
-          </button>
         </div>
         <span v-if="zupu.relationMode" class="relation-hint">{{ relationHint }}</span>
         <span v-if="canEditZupu && zupu.saving" class="save-status">保存中…</span>
@@ -142,13 +127,6 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
           </button>
           <button class="toolbar-btn" @click="toggleRelationMode">
             {{ t('showRelation') }}
-          </button>
-          <button
-            v-if="canEditZupu"
-            class="toolbar-btn danger"
-            @click="handleReset"
-          >
-            {{ t('clear') }}
           </button>
         </template>
 
